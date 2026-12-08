@@ -10,8 +10,6 @@ data/
 *.pkl
 *.npy
 
-# Course handout
-AML_2026___Final_Project.pdf
 
 # Python / Jupyter
 __pycache__/
