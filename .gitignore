@@ -1,0 +1,27 @@
+# Data (Kaggle data must not be redistributed; share via Drive)
+data/
+*.csv
+!final/submissions/*.csv
+
+# Model artifacts / embeddings
+*.ckpt
+*.pt
+*.pth
+*.pkl
+*.npy
+
+# Course handout
+AML_2026___Final_Project.pdf
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
