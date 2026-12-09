@@ -23,3 +23,9 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.synctex.gz

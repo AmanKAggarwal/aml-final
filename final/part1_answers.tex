@@ -1,0 +1,283 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{TODO:} #1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\setlist{itemsep=2pt, topsep=4pt}
+\captionsetup{font=small}
+
+\title{CS 5785 Final Project, Part 1: Investigating HINT}
+\author{}
+\date{}
+
+\begin{document}
+\sloppy
+\maketitle
+
+% =====================================================
+\section*{Q1. HINT: architecture, input features, and how it differs from our Midterm model}
+
+HINT (Hierarchical Interaction Network; Fu et al., \emph{Patterns} 2022) predicts whether a clinical trial meets its primary endpoint. It trains a separate model for each phase (I, II and III).
+
+\subsection*{Input features}
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{lp{4.2cm}L}
+\toprule
+Trial component & Raw input & Encoder \\
+\midrule
+Drug molecules & SMILES strings (\code{smiless}) & MPNN over each molecular graph, averaged over the trial's drugs \\
+Target diseases & ICD-10 codes (\code{icdcodes}) & GRAM, which embeds codes using the ICD hierarchy, averaged over diseases \\
+Eligibility criteria & Inclusion and exclusion text (\code{criteria}) & Clinical BERT sentence embeddings, aggregated \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The released code uses a cached BioBERT version of the criteria embeddings.
+
+\subsection*{Architecture}
+\begin{enumerate}
+\item The molecules, diseases and criteria each get their own embedding.
+\item Pretrained knowledge modules bring in outside information. Five ADMET modules (absorption, distribution, metabolism, excretion and toxicity), trained on wet-lab drug-property data, read the molecule embedding. A disease-risk module, trained on historical trial success rates, reads the disease embedding.
+\item Aggregation nodes combine these embeddings. A pharmacokinetics node merges the five ADMET embeddings. An interaction node merges the molecule, disease and criteria embeddings, and an augmented-interaction node adds disease risk to it. A prediction node then merges the pharmacokinetics and augmented-interaction nodes.
+\item The 13 nodes form a hierarchical graph. A graph convolutional network, with a learned attention weight on each edge, passes messages between them.
+\item A sigmoid on the prediction node gives the output, and the whole network is trained end to end with binary cross-entropy. When a trial has no SMILES, an imputation module fills in the molecule embedding.
+\end{enumerate}
+
+\subsection*{How it differs from our Midterm Part 2 model}
+Our Midterm model averages two models in logit space. The first is a TF-IDF logistic regression (weight 0.7) on criteria, diseases, drugs and ICD codes, with word 1- and 2-grams and one-hot (phase, phase detail) categories. The second is HistGradientBoosting (weight 0.3) on 100 SVD components of the TF-IDF matrix plus 6 count features.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+ & HINT & Our Midterm model \\
+\midrule
+Model type & Deep graph neural network & Linear model and gradient-boosted trees, blended \\
+Drug information & Molecular structure (SMILES through an MPNN) & Drug names as words; SMILES unused \\
+Criteria text & Pretrained BERT sentence embeddings & TF-IDF words and word pairs, learned from this data \\
+Disease information & ICD hierarchy (GRAM) plus learned disease risk & ICD codes and disease names as words \\
+Outside knowledge & Pretrained ADMET and disease-risk modules & None; only the provided training data \\
+Phases & Separate model and checkpoint per phase & One pooled model, with words shared across phases plus phase-tagged copies \\
+Interactions & Modeled explicitly through graph nodes & Only implicitly, through the trees \\
+Missing drugs & Imputation module & Text features left empty \\
+Time shift & Single time split; random 9:1 validation split & Time-forward splits and grouped CV for model selection \\
+Objective and metric & Binary cross-entropy; reports F1, ROC-AUC and PR-AUC & Log loss, for model selection and on Kaggle \\
+Training here & Pretrained checkpoints, no retraining & Refit on train plus validation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+HINT uses biomedical prior knowledge (molecular structure, drug properties, the disease hierarchy and a pretrained language model) and models how the parts of a trial interact. Our model is a simpler bag-of-words approach that learns only from this dataset, and we chose it by validating on later years.
+
+% =====================================================
+\section*{Q2. Pretrained HINT on the test set vs.\ our Midterm Part 2 submission}
+
+We ran the three pretrained checkpoints in Colab without retraining (\code{part1\_hint\_inference.ipynb}). To convert the data we merged \code{hint\_smiles.csv} on \code{ID}, split the rows by \code{phase}, renamed \code{ID} to \code{nctid}, \code{phase\_detail} to \code{phase} and \code{diseases\_cleaned} to \code{diseases}, and passed each phase's 500 rows to that phase's checkpoint. The output is \code{submissions/hint\_part1\_submission.csv}, with 1,500 probabilities in the Midterm test ID order.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lc}
+\toprule
+Model & Kaggle log loss \\
+\midrule
+Pretrained HINT & \todo{fill in after submitting} \\
+Our Midterm Part 2 model & 0.594 \\
+\bottomrule
+\end{tabular}
+\caption{Kaggle log loss on the test set.}
+\end{table}
+
+The test labels are hidden, so Table~\ref{tab:q2} can only compare the two models with each other. The Kaggle scores are what show which one is more accurate.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+ & Phase I & Phase II & Phase III & All \\
+\midrule
+Mean prediction, HINT / Midterm & 0.49 / 0.59 & 0.55 / 0.55 & 0.71 / 0.71 & 0.58 / 0.62 \\
+Standard deviation, HINT / Midterm & 0.13 / 0.18 & 0.15 / 0.18 & 0.19 / 0.17 & 0.18 / 0.19 \\
+Range, HINT & 0.15 to 0.70 & 0.34 to 0.89 & 0.21 to 0.99 & 0.15 to 0.99 \\
+Range, Midterm & 0.13 to 0.94 & 0.11 to 0.94 & 0.22 to 0.96 & 0.11 to 0.96 \\
+Predicted $\geq$ 0.5, HINT / Midterm & 55\% / 68\% & 58\% / 60\% & 81\% / 87\% & 65\% / 72\% \\
+Spearman correlation between models & 0.44 & 0.61 & 0.68 & 0.64 \\
+Same side of 0.5 & 63\% & 72\% & 85\% & 73\% \\
+Mean absolute difference & 0.16 & 0.12 & 0.11 & 0.13 \\
+\bottomrule
+\end{tabular}
+\caption{HINT and Midterm test predictions compared, by phase.}
+\label{tab:q2}
+\end{table}
+
+\begin{itemize}
+\item The two models agree more in later phases. In Phase III they are similar in level and in ranking (Spearman 0.68, 85\% agreement at 0.5). In Phase I they are close to unrelated (Spearman 0.44, 63\% agreement).
+\item HINT is more cautious on Phase I. Its mean is 0.49 against our 0.59, and it never goes above 0.70, while ours reaches 0.94. Its Phase II predictions all stay above 0.34. Predictions near the middle separate trials less well, but they also avoid large log-loss penalties on confident mistakes.
+\item HINT may be miscalibrated for later trials. Its checkpoints were trained on trials before 2014, and we found in the Midterm that later trials succeed more often, so its lower Phase I level could hurt its log loss. The HINT paper also reports weak Phase I separation (ROC-AUC 0.58).
+\item The models use different signals: molecules, the ICD hierarchy and BERT text for HINT, and TF-IDF word statistics for ours. Their correlation is moderate (0.64 overall), which suggests they make different errors, so blending them is worth trying in Part 2.
+\item \todo{after Kaggle, say which model wins on log loss and whether the gap fits the Phase I calibration and time-shift points above.}
+\end{itemize}
+
+% =====================================================
+\section*{Q3. Midterm model errors on the annotated validation samples}
+
+We refit our Midterm Part 2 model (\code{midterm\_model.py}, the blend described in Q1) on \code{outcome\_train.csv} only and predicted \code{outcome\_val.csv}. The validation labels were removed before predicting, and no validation trial appears in the training file under any phase. A trial counts as predicted successful when its probability is at least 0.5. We matched the predictions to \code{stopping\_reason\_val.csv} by \code{ID}. The code is in the Q3 section of \code{part1\_complete.ipynb}.
+
+\subsection*{Overall validation results}
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+Phase & $n$ & Right & Wrong & Accuracy & \shortstack{Failed,\\predicted success} & \shortstack{Succeeded,\\predicted failure} & Log loss & ROC-AUC \\
+\midrule
+I & 149 & 102 & 47 & 68.5\% & 22 & 25 & 0.573 & 0.758 \\
+II & 501 & 341 & 160 & 68.1\% & 76 & 84 & 0.583 & 0.754 \\
+III & 363 & 278 & 85 & 76.6\% & 71 & 14 & 0.502 & 0.814 \\
+All & 1013 & 721 & 292 & 71.2\% & 169 & 123 & 0.552 & 0.787 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phase III has the best accuracy and ROC-AUC, but the model expects Phase III trials to succeed: it called 58\% of Phase III failures (71 of 123) successful, against 34\% in Phase I and 29\% in Phase II.
+
+\subsection*{Failed trials wrongly predicted successful, by stopping reason}
+All 198 annotated validation trials failed, so every one predicted successful is an error. Nineteen trials have more than one reason, so the counts add up to more than 198. The ``expected'' column gives each trial its phase's miss rate over all failures, which shows how much of a category's rate comes from its phase mix.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Stopping reason & $n$ & \shortstack{Wrongly predicted\\successful} & Fraction & \shortstack{Expected from\\phase mix} & \shortstack{Share\\Phase III} \\
+\midrule
+Safety & 21 & 5 & 23.8\% & 36.4\% & 19\% \\
+Funding & 9 & 2 & 22.2\% & 34.4\% & 11\% \\
+Efficacy & 20 & 13 & 65.0\% & 40.6\% & 40\% \\
+Recruitment & 135 & 35 & 25.9\% & 34.2\% & 16\% \\
+Other & 34 & 17 & 50.0\% & 37.9\% & 29\% \\
+Any reason & 198 & 63 & 31.8\% & & \\
+Failed, no recorded reason & 254 & 106 & 41.7\% & 38.7\% & 32\% \\
+\bottomrule
+\end{tabular}
+\caption{Failed validation trials that the Midterm model predicted successful ($p \geq 0.5$), by stopping reason.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/q3_reason_timeline.png}
+\caption{One column per annotated trial, sorted by start year. Blue is a correctly predicted failure and red-orange is a failure predicted successful. There are no false negatives because every annotated trial failed.}
+\end{figure}
+
+\begin{itemize}
+\item Efficacy failures are the hardest. The model calls 65\% of them successful, well above the 41\% their phase mix predicts. In the registry text, a drug that turns out not to work looks the same as one that works, so the criteria, diseases and drug names give the model little to go on.
+\item The model catches Recruitment (26\%), Safety (24\%) and Funding (22\%) failures more often than their phase mix predicts. These trials are mostly Phase I and II, and their text may carry hints such as narrow eligibility or hard-to-reach populations.
+\item Other falls in between at 50\%. It is a mixed category that includes sponsor and business decisions the text cannot reveal.
+\item The misses do not cluster in time. They are spread across start years in the figure.
+\item Funding (9 trials), Efficacy (20) and Safety (21) are small groups, so their rates are uncertain. The notebook reports 95\% Wilson intervals for each.
+\end{itemize}
+
+\subsection*{Our Midterm Part 1 stopping-reason model on the same trials}
+We also tested the Midterm Part 1 model, which labels why a trial stopped. It runs one-vs-rest logistic regression on the reason embeddings with two rounds of self-training, and it predicts Other only when none of the four other classifiers fires. \code{stopping\_reason\_val.csv} covers 171 distinct trials (27 appear once per phase, with the same reasons each time). These trials were part of the Midterm Part 1 data, so we removed all 171 from the labeled training rows and from the self-training pool before predicting.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Reason & Actual & Correct & False positive & False negative & F1 \\
+\midrule
+Safety & 16 & 16 & 2 & 0 & 0.94 \\
+Funding & 9 & 6 & 3 & 3 & 0.67 \\
+Efficacy & 18 & 14 & 5 & 4 & 0.76 \\
+Recruitment & 115 & 107 & 4 & 8 & 0.95 \\
+Other & 31 & 14 & 8 & 17 & 0.53 \\
+\bottomrule
+\end{tabular}
+\caption{Midterm Part 1 model on the 171 trials in \code{stopping\_reason\_val.csv}, with all of them held out of training.}
+\end{table}
+
+Sample-wise F1 is 0.858 and macro F1 is 0.768, and 81\% of trials get exactly the right set of reasons. On the Midterm's own 78 validation trials the same model scored 0.897 sample-wise F1.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/q3_part1_reasons_vs_val.png}
+\caption{Top: actual reasons. Bottom: model result (blue correct, red-orange false positive, yellow false negative), sorted by start year.}
+\end{figure}
+
+Safety and Recruitment are almost always right, and most errors are in Other. We first suspected the fallback rule, which predicts Other only when nothing else fires. Giving Other its own classifier did not help: it cut missed Other labels from 17 to 12 but raised false alarms from 8 to 15, so the error count barely moved (25 vs.\ 27). Three checks point to other causes.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+Check & Result \\
+\midrule
+Separability (ROC-AUC of a plain per-label regression) & Other 0.83; Safety 0.997, Recruitment 0.99, Efficacy 0.96, Funding 0.81 \\
+Other ROC-AUC by start year & 0.96 for trials starting by 2005 (7 Other trials), 0.79 after (24 Other trials) \\
+Training on all 1,378 trials in \code{stopping\_reason\_train.csv} (10 times more labels) & Other ROC-AUC rises only to 0.88; Other F1 0.57 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Other is a catch-all for sponsor decisions, protocol changes and business reasons, so its trials do not form a group in the embedding space. What counts as Other also drifts over time. Most Other validation trials started after 2005, while only 20\% of the labeled training trials did, and the model separates post-2005 Other trials much worse. Ten times more labels raise Other's ROC-AUC only from 0.83 to 0.88, which suggests the label itself is hard to learn and more data would not fix it.
+
+The model's settings (C = 0.1, confidence threshold 0.7) were tuned on the Midterm validation set, which shares 5 trials with this one, so the tuning has a negligible effect on these results. The code is in the Q3 section of \code{part1\_complete.ipynb}.
+
+% =====================================================
+\section*{Q4. Evaluation beyond log loss}
+
+Log loss mixes two things: how well the model ranks successes above failures, and how calibrated its probabilities are (whether a prediction of 70\% means that 70\% of such trials succeed). It also depends on each phase's success rate, which makes phases hard to compare on it. We applied four extra measures to our Midterm Part 2 model, fit on \code{outcome\_train.csv} and scored on \code{outcome\_val.csv}:
+
+\begin{enumerate}
+\item Macro ROC-AUC, our main metric: ROC-AUC computed within each phase, then averaged with equal weight. Pooled ROC-AUC partly rewards the model for knowing that Phase III succeeds more often. The per-phase version credits only ranking within a phase, and the equal-weight average keeps the small Phase I set from being outweighed by Phase II.
+\item F1 for each class, and balanced accuracy at 0.5. These show which kind of mistake the model makes. Failure F1 measures how well it catches failing trials, which matters most to a sponsor.
+\item Calibration: expected calibration error (ECE), Brier score and a reliability curve.
+\item Log-loss skill: the share of a base-rate predictor's log loss that the model removes, where the base-rate predictor always predicts the phase's training success rate.
+\end{enumerate}
+
+\begin{table}[h]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccccccccc}
+\toprule
+Phase & $n$ & \shortstack{Success\\rate} & \shortstack{Log\\loss} & \shortstack{Log-loss\\skill} & ROC-AUC & \shortstack{F1\\success} & \shortstack{F1\\failure} & \shortstack{Macro\\F1} & \shortstack{Balanced\\acc.} & \shortstack{PR-AUC\\(failure)} & Brier & ECE \\
+\midrule
+I & 149 & 57\% & 0.573 & 16\% & 0.758 & 0.72 & 0.64 & 0.68 & 0.68 & 0.70 & 0.196 & 0.066 \\
+II & 501 & 47\% & 0.583 & 16\% & 0.754 & 0.66 & 0.70 & 0.68 & 0.68 & 0.76 & 0.200 & 0.039 \\
+III & 363 & 66\% & 0.502 & 22\% & 0.814 & 0.84 & 0.55 & 0.70 & 0.68 & 0.67 & 0.167 & 0.056 \\
+All & 1013 & 55\% & 0.552 & 18\% & 0.787 & 0.75 & 0.66 & 0.71 & 0.70 & 0.73 & 0.188 & 0.034 \\
+\bottomrule
+\end{tabular}}
+\caption{Midterm Part 2 model on \code{outcome\_val.csv}, fit on train only.}
+\end{table}
+
+Macro ROC-AUC is $(0.758 + 0.754 + 0.814) / 3 = 0.775$, against 0.787 pooled.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/q4_calibration_roc.png}
+\caption{Reliability curve (left) and ROC curves (right) per phase.}
+\end{figure}
+
+\subsection*{What these measures add to log loss}
+\begin{itemize}
+\item Ranking within a phase is weaker than the pooled score suggests. Macro ROC-AUC (0.775) is below the pooled 0.787 because part of the pooled score comes from the phase alone. Phases I and II rank trials worst (0.76 and 0.75).
+\item Phase III's good log loss hides poor failure detection. Phase III has the best log loss (0.502) and success F1 (0.84) but the worst failure F1 (0.55). It calls most trials successful, which pays off because 66\% of them are. Balanced accuracy, which weighs both classes equally, is 0.68 in all three phases, so Phase III's lead comes from its success rate and not from a better model. This matches Q3, where the model predicted 58\% of Phase III failures as successful.
+\item Phase II is the reverse. It is the only phase where failure F1 (0.70) beats success F1 (0.66), because failures are the majority there (53\%).
+\item The probabilities are well calibrated. Overall ECE is 0.034, and the average prediction (0.557) matches the success rate (0.554). On the reliability curve, trials given about 21\%, 35\%, 55\% and 75\% succeed 22\%, 33\%, 51\% and 75\% of the time. The one gap is at the top, where trials given about 87\% succeed 95\% of the time, so the model is slightly too cautious there. Most of the log loss therefore comes from weak ranking rather than badly scaled probabilities.
+\item Compared with always predicting the phase's base rate, the model removes only 16 to 22\% of the log loss. It is clearly better than chance but far from separating the classes.
+\end{itemize}
+
+Judged on log loss alone, Phase III would look like our strongest phase. Macro ROC-AUC and the per-class F1 scores show that Phase III is only the easiest phase to score on, and that balanced accuracy is about 0.68 in every phase. Part 2 should focus on catching failures, especially in later phases.
+
+The code is in the Q4 section of \code{part1\_complete.ipynb}.
+
+\end{document}
