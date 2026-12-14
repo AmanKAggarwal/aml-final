@@ -1,0 +1,717 @@
+% Overleaf: upload this source and the two figures. Compile with pdfLaTeX.
+% Primary experiment sources: final/part1_answers.tex, Jacob d956d47, Duaa eda7a89,
+% and the local Part 2 follow-up log and result tables.
+\documentclass[10pt,twocolumn,letterpaper]{article}
+% The CVPR style is written at compile time from this source.
+\begin{filecontents*}{cvpr.sty}
+% ---------------------------------------------------------------
+%
+% No guarantee is given that the format corresponds perfectly to
+% IEEE 8.5" x 11" Proceedings, but most features should be ok.
+%
+% ---------------------------------------------------------------
+% with LaTeX2e:
+% =============
+%
+% use as
+%   \documentclass[times,10pt,twocolumn]{article}
+%   \usepackage[options]{cvpr}
+%   \usepackage{times}
+%
+% "options" should be replaced by
+%  * "review" for submitting a paper for review,
+%  * "final" for the camera ready, and
+%  * "rebuttal" for the author rebuttal.
+%
+% specify references as
+%   {\small
+%   \bibliographystyle{ieee}
+%   \bibliography{...your files...}
+%   }
+% ---------------------------------------------------------------
+
+\NeedsTeXFormat{LaTeX2e}[1999/12/01]
+\ProvidesPackage{cvpr}[2026 LaTeX class for IEEE CVPR]
+
+\RequirePackage{times}    % Integrate Times for here
+\RequirePackage{xspace}
+\RequirePackage[dvipsnames]{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{booktabs}
+\RequirePackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{1pt plus 1pt minus 1pt}
+
+\RequirePackage{silence}  % Suppress unwanted warnings
+\hbadness=10000 \vbadness=10000 \vfuzz=30pt \hfuzz=30pt
+\WarningFilter{latexfont}{Font shape declaration}
+\WarningFilter{latex}{Font shape}
+\WarningFilter[rebuttal]{latex}{No \author given}
+\RequirePackage{etoolbox}
+
+% Use modern caption package to allow for sub-figures etc.
+% Reproduces the original CVPR/ICCV style as closely as possible.
+\RequirePackage[format=plain,labelformat=simple,labelsep=period,font=small,compatibility=false]{caption}
+\RequirePackage[font=footnotesize,skip=3pt,subrefformat=parens]{subcaption}
+
+
+\newtoggle{cvprfinal}        % Camera-ready version
+\newtoggle{cvprrebuttal}     % Rebuttal
+\newtoggle{cvprpagenumbers}  % Force page numbers (in camera ready)
+\toggletrue{cvprfinal}
+\togglefalse{cvprrebuttal}
+\togglefalse{cvprpagenumbers}
+\DeclareOption{review}{\togglefalse{cvprfinal}\toggletrue{cvprpagenumbers}}
+\DeclareOption{rebuttal}{\togglefalse{cvprfinal}\toggletrue{cvprrebuttal}}
+\DeclareOption{pagenumbers}{\toggletrue{cvprpagenumbers}}
+\DeclareOption*{\PackageWarning{cvpr}{Unkown option `\CurrentOption'}}
+\ProcessOptions\relax
+
+% Don't warn about missing author for rebuttal
+\iftoggle{cvprrebuttal}{%
+  \ActivateWarningFilters[rebuttal]
+}{}
+
+% Breaking lines for URLs in the bib
+\RequirePackage[hyphens]{url}
+\Urlmuskip=0mu plus 1mu\relax
+
+
+% ---------------------------------------------------------------
+% Inlined version of the obsolete "everyshi-2001-05-15" package.
+\newcommand{\@EveryShipout@Hook}{}
+\newcommand{\@EveryShipout@AtNextHook}{}
+\newcommand*{\EveryShipout}[1]
+   {\g@addto@macro\@EveryShipout@Hook{#1}}
+\newcommand*{\AtNextShipout}[1]
+   {\g@addto@macro\@EveryShipout@AtNextHook{#1}}
+\newcommand{\@EveryShipout@Shipout}{%
+   \afterassignment\@EveryShipout@Test
+   \global\setbox\@cclv= %
+   }
+\newcommand{\@EveryShipout@Test}{%
+   \ifvoid\@cclv\relax
+      \aftergroup\@EveryShipout@Output
+   \else
+      \@EveryShipout@Output
+   \fi%
+   }
+\newcommand{\@EveryShipout@Output}{%
+   \@EveryShipout@Hook%
+   \@EveryShipout@AtNextHook%
+      \gdef\@EveryShipout@AtNextHook{}%
+   \@EveryShipout@Org@Shipout\box\@cclv%
+   }
+\newcommand{\@EveryShipout@Org@Shipout}{}
+\newcommand*{\@EveryShipout@Init}{%
+   \message{ABD: EveryShipout initializing macros}%
+   \let\@EveryShipout@Org@Shipout\shipout
+   \let\shipout\@EveryShipout@Shipout
+   }
+\AtBeginDocument{\@EveryShipout@Init}
+% ---------------------------------------------------------------
+
+
+% ---------------------------------------------------------------
+% Inlined simplified version of the "eso-pic" package.
+\newcommand\LenToUnit[1]{#1\@gobble}
+\newcommand\AtPageUpperLeft[1]{%
+  \begingroup
+    \@tempdima=0pt\relax\@tempdimb=\ESO@yoffsetI\relax
+    \put(\LenToUnit{\@tempdima},\LenToUnit{\@tempdimb}){#1}%
+  \endgroup
+}
+\newcommand\AtPageLowerLeft[1]{\AtPageUpperLeft{%
+  \put(0,\LenToUnit{-\paperheight}){#1}}}
+\newcommand\AtPageCenter[1]{\AtPageUpperLeft{%
+  \put(\LenToUnit{.5\paperwidth},\LenToUnit{-.5\paperheight}){#1}}%
+}
+\newcommand\AtTextUpperLeft[1]{%
+  \begingroup
+    \setlength\@tempdima{1in}%
+    \ifodd\c@page%
+      \advance\@tempdima\oddsidemargin%
+    \else%
+      \advance\@tempdima\evensidemargin%
+    \fi%
+    \@tempdimb=\ESO@yoffsetI\relax\advance\@tempdimb-1in\relax%
+    \advance\@tempdimb-\topmargin%
+    \advance\@tempdimb-\headheight\advance\@tempdimb-\headsep%
+    \put(\LenToUnit{\@tempdima},\LenToUnit{\@tempdimb}){#1}%
+  \endgroup
+}
+\newcommand\AtTextLowerLeft[1]{\AtTextUpperLeft{%
+  \put(0,\LenToUnit{-\textheight}){#1}}}
+\newcommand\AtTextCenter[1]{\AtTextUpperLeft{%
+  \put(\LenToUnit{.5\textwidth},\LenToUnit{-.5\textheight}){#1}}}
+\newcommand{\ESO@HookI}{} \newcommand{\ESO@HookII}{}
+\newcommand{\ESO@HookIII}{}
+\newcommand{\AddToShipoutPicture}{%
+  \@ifstar{\g@addto@macro\ESO@HookII}{\g@addto@macro\ESO@HookI}}
+\newcommand{\ClearShipoutPicture}{\global\let\ESO@HookI\@empty}
+\newcommand\ESO@isMEMOIR[1]{}
+\@ifclassloaded{memoir}{\renewcommand\ESO@isMEMOIR[1]{#1}}{}
+\newcommand{\@ShipoutPicture}{%
+  \bgroup
+    \@tempswafalse%
+    \ifx\ESO@HookI\@empty\else\@tempswatrue\fi%
+    \ifx\ESO@HookII\@empty\else\@tempswatrue\fi%
+    \ifx\ESO@HookIII\@empty\else\@tempswatrue\fi%
+    \if@tempswa%
+      \@tempdima=1in\@tempdimb=-\@tempdima%
+      \advance\@tempdimb\ESO@yoffsetI%
+      \ESO@isMEMOIR{%
+        \advance\@tempdima\trimedge%
+        \advance\@tempdima\paperwidth%
+        \advance\@tempdima-\stockwidth%
+        \if@twoside\ifodd\c@page\else%
+          \advance\@tempdima-2\trimedge%
+          \advance\@tempdima-\paperwidth%
+          \advance\@tempdima\stockwidth%
+        \fi\fi%
+        \advance\@tempdimb\trimtop}%
+      \unitlength=1pt%
+      \global\setbox\@cclv\vbox{%
+        \vbox{\let\protect\relax
+          \pictur@(0,0)(\strip@pt\@tempdima,\strip@pt\@tempdimb)%
+            \ESO@HookIII\ESO@HookI\ESO@HookII%
+            \global\let\ESO@HookII\@empty%
+          \endpicture}%
+          \nointerlineskip%
+        \box\@cclv}%
+    \fi
+  \egroup
+}
+\EveryShipout{\@ShipoutPicture}
+\RequirePackage{keyval}
+\newif\ifESO@dvips\ESO@dvipsfalse
+\newif\ifESO@texcoord\ESO@texcoordfalse
+
+\AtBeginDocument{%
+  \IfFileExists{color.sty}
+  {%
+    \RequirePackage{color}
+    \let\ESO@color=\color\let\ESO@colorbox=\colorbox
+    \let\ESO@fcolorbox=\fcolorbox
+  }{}
+  \@ifundefined{Gin@driver}{}%
+  {%
+    \ifx\Gin@driver\@empty\else%
+      \filename@parse{\Gin@driver}\def\reserved@a{dvips}%
+      \ifx\filename@base\reserved@a\ESO@dvipstrue\fi%
+    \fi
+  }%
+  \ifx\pdfoutput\undefined\else
+    \ifx\pdfoutput\relax\else
+      \ifcase\pdfoutput\else
+        \ESO@dvipsfalse%
+      \fi
+    \fi
+  \fi
+}
+\ifESO@texcoord
+  \def\ESO@yoffsetI{0pt}\def\ESO@yoffsetII{-\paperheight}
+\else
+  \def\ESO@yoffsetI{\paperheight}\def\ESO@yoffsetII{0pt}
+\fi
+% ---------------------------------------------------------------
+
+
+\typeout{CVPR 8.5 x 11-Inch Proceedings Style `cvpr.sty'.}
+
+% ten point helvetica bold required for captions
+% eleven point times bold required for second-order headings
+% in some sites the name of the fonts may differ,
+% change the name here:
+\font\cvprtenhv  = phvb at 8pt % *** IF THIS FAILS, SEE cvpr.sty ***
+\font\elvbf  = ptmb scaled 1100
+\font\tenbf  = ptmb scaled 1000
+
+% If the above lines give an error message, try to comment them and
+% uncomment these:
+%\font\cvprtenhv  = phvb7t at 8pt
+%\font\elvbf  = ptmb7t scaled 1100
+%\font\tenbf  = ptmb7t scaled 1000
+
+% set dimensions of columns, gap between columns, and paragraph indent
+\setlength{\textheight}{8.875in}
+\setlength{\textwidth}{6.875in}
+\setlength{\columnsep}{0.3125in}
+\setlength{\topmargin}{0in}
+\setlength{\headheight}{0in}
+\setlength{\headsep}{0in}
+\setlength{\parindent}{1pc}
+\setlength{\oddsidemargin}{-0.1875in}
+\setlength{\evensidemargin}{-0.1875in}
+
+
+% Suppress page numbers when the appropriate option is given
+\iftoggle{cvprpagenumbers}{}{%
+  \pagestyle{empty}
+}
+
+\AtBeginDocument{%
+  % Print an error if document class other than article is used
+  \@ifclassloaded{article}{}{%
+    \PackageError{cvpr}{Package only meant to be used with document class `article'}{Change document class to `article'.}
+  }
+  % Print a warning if incorrect options for article are specified
+  \@ifclasswith{article}{10pt}{}{%
+    \PackageWarningNoLine{cvpr}{Incorrect font size specified - CVPR requires 10-point fonts. Please load document class `article' with `10pt' option}
+  }
+  \@ifclasswith{article}{twocolumn}{}{%
+    \PackageWarningNoLine{cvpr}{Single column document - CVPR requires papers to have two-column layout. Please load document class `article' with `twocolumn' option}
+  }
+  \@ifclasswith{article}{letterpaper}{}{%
+    \PackageWarningNoLine{cvpr}{Incorrect paper size - CVPR uses paper size `letter'. Please load document class `article' with `letterpaper' option}
+  }
+  % Print a warning if hyperref is not loaded and/or if the pagebackref option is missing
+  \iftoggle{cvprfinal}{%
+    \@ifpackageloaded{hyperref}{}{%
+      \PackageWarningNoLine{cvpr}{Package `hyperref' is not loaded, but highly recommended for camera-ready version}
+    }
+  }{%
+    \@ifpackageloaded{hyperref}{
+      \@ifpackagewith{hyperref}{pagebackref}{}{
+        \PackageWarningNoLine{cvpr}{Package `hyperref' is not loaded with option `pagebackref', which is strongly recommended for review version}
+      }
+    }{%
+      \PackageWarningNoLine{cvpr}{Package `hyperref' is not loaded, but strongly recommended for review version}
+    }
+  }
+}
+
+\def\@maketitle{
+   \newpage
+   \null
+   \iftoggle{cvprrebuttal}{\vspace*{-.3in}}{\vskip .375in}
+   \begin{center}
+      % smaller title font only for rebuttal
+      \iftoggle{cvprrebuttal}{{\large \bf \@title \par}}{{\Large \bf \@title \par}}
+      % additional two empty lines at the end of the title
+      \iftoggle{cvprrebuttal}{\vspace*{-22pt}}{\vspace*{24pt}}{
+        \large
+        \lineskip .5em
+        \begin{tabular}[t]{c}
+          \iftoggle{cvprfinal}{
+            \@author
+          }{
+            \iftoggle{cvprrebuttal}{}{
+              Anonymous \confName~submission\\
+              \vspace*{1pt}\\
+              Paper ID \paperID
+            }
+          }
+        \end{tabular}
+        \par
+      }
+      % additional small space at the end of the author name
+      \vskip .5em
+      % additional empty line at the end of the title block
+      \vspace*{12pt}
+   \end{center}
+}
+
+\def\abstract{%
+   % Suppress page numbers when the appropriate option is given
+   \iftoggle{cvprpagenumbers}{}{%
+     \thispagestyle{empty}
+   }
+   \centerline{\large\bf Abstract}%
+   \vspace*{12pt}\noindent%
+   \it\ignorespaces%
+}
+
+\def\endabstract{%
+   % additional empty line at the end of the abstract
+   \vspace*{12pt}
+   }
+
+\def\affiliation#1{\gdef\@affiliation{#1}} \gdef\@affiliation{}
+
+% correct heading spacing and type
+\def\cvprsection{\@startsection {section}{1}{\z@}
+   {-10pt plus -2pt minus -2pt}{7pt} {\large\bf}}
+\def\cvprssect#1{\cvprsection*{#1}}
+\def\cvprsect#1{\cvprsection{\texorpdfstring{\hskip -1em.~}{}#1}}
+\def\section{\@ifstar\cvprssect\cvprsect}
+
+\def\cvprsubsection{\@startsection {subsection}{2}{\z@}
+   {-8pt plus -2pt minus -2pt}{5pt} {\elvbf}}
+\def\cvprssubsect#1{\cvprsubsection*{#1}}
+\def\cvprsubsect#1{\cvprsubsection{\texorpdfstring{\hskip -1em.~}{}#1}}
+\def\subsection{\@ifstar\cvprssubsect\cvprsubsect}
+
+\def\cvprsubsubsection{\@startsection {subsubsection}{3}{\z@}
+   {-6pt plus -2pt minus -2pt}{3pt} {\tenbf}}
+\def\cvprssubsubsect#1{\cvprsubsubsection*{#1}}
+\def\cvprsubsubsect#1{\cvprsubsubsection{\texorpdfstring{\hskip -1em.~}{}#1}}
+\def\subsubsection{\@ifstar\cvprssubsubsect\cvprsubsubsect}
+
+%% --------- Page background marks: Ruler and confidentiality (only for review and rebuttal)
+\iftoggle{cvprfinal}{
+  % In review and rebuttal mode, we use the "lineno" package for numbering lines.
+  % When switching to a different mode, the "\@LN" macro may remain in cached .aux files,
+  % leading to build errors (https://github.com/cvpr-org/author-kit/issues/49).
+  % Defining the macro as empty fixes that (https://tex.stackexchange.com/a/125779).
+  \makeatletter
+  \providecommand{\@LN}[2]{}
+  \makeatother
+}{
+  % ----- define vruler
+  \makeatletter
+  \newbox\cvprrulerbox
+  \newcount\cvprrulercount
+  \newdimen\cvprruleroffset
+  \newdimen\cv@lineheight
+  \newdimen\cv@boxheight
+  \newbox\cv@tmpbox
+  \newcount\cv@refno
+  \newcount\cv@tot
+  % NUMBER with left flushed zeros  \fillzeros[<WIDTH>]<NUMBER>
+  \newcount\cv@tmpc@ \newcount\cv@tmpc
+  \def\fillzeros[#1]#2{\cv@tmpc@=#2\relax\ifnum\cv@tmpc@<0\cv@tmpc@=-\cv@tmpc@\fi
+  \cv@tmpc=1 %
+  \loop\ifnum\cv@tmpc@<10 \else \divide\cv@tmpc@ by 10 \advance\cv@tmpc by 1 \fi
+    \ifnum\cv@tmpc@=10\relax\cv@tmpc@=11\relax\fi \ifnum\cv@tmpc@>10 \repeat
+  \ifnum#2<0\advance\cv@tmpc1\relax-\fi
+  \loop\ifnum\cv@tmpc<#1\relax0\advance\cv@tmpc1\relax\fi \ifnum\cv@tmpc<#1 \repeat
+  \cv@tmpc@=#2\relax\ifnum\cv@tmpc@<0\cv@tmpc@=-\cv@tmpc@\fi \relax\the\cv@tmpc@}%
+  \makeatother
+  % ----- end of vruler
+
+  %% Define linenumber setup
+  \RequirePackage[switch,mathlines]{lineno}
+
+  % Line numbers in CVPR blue using font from \cvprtenhv
+  \renewcommand\linenumberfont{\cvprtenhv\color[rgb]{.5,.5,1}}
+
+  \renewcommand\thelinenumber{\fillzeros[3]{\arabic{linenumber}}}
+
+  \setlength{\linenumbersep}{.75cm}
+
+  % Bug: An equation with $$ ... $$ isn't numbered, nor is the previous line.
+
+  % Patch amsmath commands so that the previous line and the equation itself
+  % are numbered. Bug: multiline has an extra line number.
+  % https://tex.stackexchange.com/questions/461186/how-to-use-lineno-with-amsmath-align
+  \RequirePackage{etoolbox} %% <- for \pretocmd, \apptocmd and \patchcmd
+
+  \newcommand*\linenomathpatch[1]{%
+    \expandafter\pretocmd\csname #1\endcsname {\linenomath}{}{}%
+    \expandafter\pretocmd\csname #1*\endcsname {\linenomath}{}{}%
+    \expandafter\apptocmd\csname end#1\endcsname {\endlinenomath}{}{}%
+    \expandafter\apptocmd\csname end#1*\endcsname {\endlinenomath}{}{}%
+  }
+  \newcommand*\linenomathpatchAMS[1]{%
+    \expandafter\pretocmd\csname #1\endcsname {\linenomathAMS}{}{}%
+    \expandafter\pretocmd\csname #1*\endcsname {\linenomathAMS}{}{}%
+    \expandafter\apptocmd\csname end#1\endcsname {\endlinenomath}{}{}%
+    \expandafter\apptocmd\csname end#1*\endcsname {\endlinenomath}{}{}%
+  }
+
+  %% Definition of \linenomathAMS depends on whether the mathlines option is provided
+  \expandafter\ifx\linenomath\linenomathWithnumbers
+  \let\linenomathAMS\linenomathWithnumbers
+  %% The following line gets rid of an extra line numbers at the bottom:
+  \patchcmd\linenomathAMS{\advance\postdisplaypenalty\linenopenalty}{}{}{}
+  \else
+  \let\linenomathAMS\linenomathNonumbers
+  \fi
+
+  % Add the numbers
+  \linenumbers
+  \AtBeginDocument{%
+    \linenomathpatch{equation}%
+    \linenomathpatchAMS{gather}%
+    \linenomathpatchAMS{multline}%
+    \linenomathpatchAMS{align}%
+    \linenomathpatchAMS{alignat}%
+    \linenomathpatchAMS{flalign}%
+  }
+
+  % \makevruler[<SCALE>][<INITIAL_COUNT>][<STEP>][<DIGITS>][<HEIGHT>]
+  \def\cvprruler#1{\makevruler[12pt][#1][1][3][0.993\textheight]\usebox{\cvprrulerbox}}
+  \AddToShipoutPicture{%
+    \color[rgb]{.5,.5,1}
+
+    \def\pid{\parbox{1in}{\begin{center}\bf\sf{\small \confName}\\\small \#\paperID\end{center}}}
+    \AtTextUpperLeft{%paperID in corners
+      \put(\LenToUnit{-65pt},\LenToUnit{45pt}){\pid}
+      \put(\LenToUnit{\textwidth-12pt},\LenToUnit{45pt}){\pid}
+    }
+    \AtTextUpperLeft{%confidential
+      \put(0,\LenToUnit{1cm}){\parbox{\textwidth}{\centering\cvprtenhv
+      \confName~\confYear~Submission \#\paperID. CONFIDENTIAL REVIEW COPY.  DO NOT DISTRIBUTE.}}
+    }
+  }
+} % end of not cvprfinal
+
+%%% Make figure placement a little more predictable.
+% We trust the user to move figures if this results
+% in ugliness.
+% Minimize bad page breaks at figures
+\renewcommand{\textfraction}{0.01}
+\renewcommand{\floatpagefraction}{0.99}
+\renewcommand{\topfraction}{0.99}
+\renewcommand{\bottomfraction}{0.99}
+\renewcommand{\dblfloatpagefraction}{0.99}
+\renewcommand{\dbltopfraction}{0.99}
+\setcounter{totalnumber}{99}
+\setcounter{topnumber}{99}
+\setcounter{bottomnumber}{99}
+
+% Add a period to the end of an abbreviation unless there's one
+% already, then \xspace.
+\makeatletter
+\DeclareRobustCommand\onedot{\futurelet\@let@token\@onedot}
+\def\@onedot{\ifx\@let@token.\else.\null\fi\xspace}
+
+\def\eg{\emph{e.g}\onedot} \def\Eg{\emph{E.g}\onedot}
+\def\ie{\emph{i.e}\onedot} \def\Ie{\emph{I.e}\onedot}
+\def\cf{\emph{cf}\onedot} \def\Cf{\emph{Cf}\onedot}
+\def\etc{\emph{etc}\onedot} \def\vs{\emph{vs}\onedot}
+\def\wrt{w.r.t\onedot} \def\dof{d.o.f\onedot}
+\def\iid{i.i.d\onedot} \def\wolog{w.l.o.g\onedot}
+\def\etal{\emph{et al}\onedot}
+\makeatother
+
+% ---------------------------------------------------------------
+
+%% redefine the \title command so that a variable name is saved in \thetitle, and provides the \maketitlesupplementary command
+\let\titleold\title
+\renewcommand{\title}[1]{\titleold{#1}\newcommand{\thetitle}{#1}}
+\def\maketitlesupplementary
+   {
+   \newpage
+       \twocolumn[
+        \centering
+        \Large
+        \textbf{\thetitle}\\
+        \vspace{0.5em}Supplementary Material \\
+        \vspace{1.0em}
+       ] %< twocolumn
+   }
+
+% ---------------------------------------------------------------
+
+%% Support for easy cross-referencing (e.g. \cref{sec:intro}
+% configured with \AtEndPreamble as it needs to be called after hyperref
+\AtEndPreamble{
+    \usepackage[capitalize]{cleveref}
+    \crefname{section}{Sec.}{Secs.}
+    \Crefname{section}{Section}{Sections}
+    \Crefname{table}{Table}{Tables}
+    \crefname{table}{Tab.}{Tabs.}
+}
+
+% ---------------------------------------------------------------
+
+%% More compact compact itemize/enumeration (e.g. list contributions)
+\RequirePackage[shortlabels,inline]{enumitem}
+\setlist[itemize]{noitemsep,leftmargin=*,topsep=0em}
+\setlist[enumerate]{noitemsep,leftmargin=*,topsep=0em}
+\end{filecontents*}
+\usepackage[pagenumbers]{cvpr}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{microtype}
+\usepackage[breaklinks,colorlinks,allcolors=blue!55!black]{hyperref}
+\graphicspath{{./}{figures/}{final/figures/}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{Clinical Trial Outcome Prediction Under Temporal Shift}
+\author{Aman Kumar Aggarwal \and Jacob Hausmann \and Duaa Khalid}
+
+\begin{document}
+\maketitle
+\vspace{-1.45em}
+\begin{center}
+\small CS 5785 / ECE 5414 / ORIE 5750 Applied Machine Learning\\
+Cornell Tech, Fall 2026 Final Project\\[3pt]
+\textbf{Contributions.} Aman ran pretrained HINT inference, analyzed Midterm validation errors and calibration, and ran the lexical and calibration follow-ups. Jacob developed the frozen-embedding ensemble, feature ablations, and temporal evaluation. Duaa evaluated molecular features, multi-task and interaction variants, and fine-tuned BiomedBERT.
+\end{center}
+
+\begin{abstract}
+We predict clinical trial success from descriptions available before outcomes are known. We evaluated pretrained HINT on 1,500 trials and compared it with our Midterm text ensemble. HINT scored 0.61076 and the Midterm scored 0.594 on their respective public Kaggle leaderboards. Adding frozen PubMedBERT representations improved log loss from 0.51914 to 0.51088 on a 2011--2013 holdout, while changing little on official validation. This model scored 0.58671 on Kaggle. Blending in a fine-tuned BiomedBERT model gave the best public score, 0.58211, although its added forward-validation gain was uncertain. The Midterm error analysis revealed that 65\% of annotated efficacy failures were predicted successful.
+\end{abstract}
+
+\section{Introduction}
+Estimating the probability that a trial meets its primary endpoint can inform which studies merit additional review or resources. The task is binary classification at the trial-phase level. We use 8,037 labeled training rows, 1,013 labeled validation rows, and 1,500 test rows with hidden outcomes, 500 per phase. Inputs include eligibility criteria, diseases, ICD-10 codes, drug names, phase, and molecular information when available. The labeled rows span 1993--2013, whereas test trials begin in 2014--2021. Since the prevalence of success and the kinds of trials observed vary by year, we evaluate on a chronological holdout as well as the official split.
+
+\section{Related work}
+HINT uses a hierarchical graph to integrate trial components with drug-property and disease-risk representations learned from auxiliary data~\cite{hint}. Our Midterm uses a sparse text representation and scikit-learn models~\cite{sklearn}. The final ensemble adds biomedical sentence representations based on PubMedBERT~\cite{pubmedbert,neuml}. We also tested small adaptations of SPOT's topic grouping, MEXA-CTP's cross-component alignment, and LIFTED's embedding-based training ideas~\cite{spot,mexa,lifted}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{part2_temporal_validation.png}
+\caption{Left: observed historical success fractions by start year and phase. Right: validation loss differences versus the Midterm with trial-cluster bootstrap intervals. Negative differences favor the candidate.}
+\label{fig:shift}
+\end{figure*}
+
+\section{Methods}
+\subsection{Pretrained HINT}
+HINT encodes three inputs. A message-passing network represents molecular graphs derived from SMILES, GRAM embeds disease codes using the ICD hierarchy, and pretrained BERT represents inclusion and exclusion text. In the released inference code, the sentence vectors come from a BioBERT cache. Five pretrained drug-property modules capture absorption, distribution, metabolism, excretion and toxicity (ADMET), and a disease module incorporates historical trial risk. An interaction node combines the molecule, disease and criteria vectors. Aggregation nodes integrate risk and drug properties. A graph convolution over 13 nodes weights connections using trial-specific attention. The final node yields a logit, which is converted to a probability.
+
+We joined the supplemental SMILES file to the test table by ID and routed each trial to its Phase I, II, or III checkpoint. We used the three pretrained models without retraining and submitted one probability per test ID~\cite{hintcode}.
+
+\subsection{Midterm and frozen-embedding models}
+The Midterm pools criteria, disease names, drug names, and ICD codes into one TF-IDF document per trial. The logistic regression ($C=2$) uses unigrams, bigrams and a one-hot phase/phase-detail category. HistGradientBoosting uses 100 truncated-SVD components of the same TF-IDF matrix, phase flags and six features describing criteria length, line count, drug and disease counts, placebo mention, and availability of a matched drug. We average five tree fits and blend the regression and tree logits with weights 0.7 and 0.3. The word features can miss semantic similarities across vocabulary changes, and both branches depend on the same text representation.
+
+We encode inclusion criteria, exclusion criteria, disease names, and drug names separately with frozen PubMedBERT sentence embeddings. Criteria items are encoded separately and averaged within each section. Each field produces a 768-dimensional vector. \textbf{Model A} adds 32 principal components of the concatenated standardized embeddings to the original tree features. \textbf{Model B} combines A with an MLP trained on the standardized embeddings and phase indicators. The MLP uses a 256-unit hidden layer, GELU and dropout, five seeds, and early stopping on a trial-grouped holdout of fitting rows. The resulting logit is
+\[
+  z_B = 0.56 z_{\mathrm{LR}} + 0.24 z_{\mathrm{PCA\ trees}} + 0.20 z_{\mathrm{MLP}}.
+\]
+The text model retains exact terminology while the embedding branches add a representation that can transfer across related wording.
+
+\subsection{Fine-tuned and calibrated candidates}
+We fine-tuned BiomedBERT end to end on trial outcomes using phase detail, disease and drug names, and the eligibility text, with a 512-token input limit, three epochs at a learning rate of $2\times10^{-5}$, and three random seeds. The best checkpoint and temperature were selected on a grouped 10\% split of fitting rows. We compared the standalone model and blends with B. The strongest public entry uses 80\% B and 20\% fine-tuned model in logit space. The 20\% weight was chosen on the chronological holdout before submission.
+
+A separate follow-up uses $C=4$ for the lexical regression and divides the original MLP weight equally between the MLP and a logistic regression on individually L2-normalized embedding fields. It then applies a logit slope and intercept fitted to out-of-period predictions from 2008--2010.
+
+\subsection{Evaluation}
+The official evaluation fits on the 8,037 training rows and scores all 1,013 validation rows. The forward evaluation fits on 6,885 training rows starting through 2010 and scores 1,285 labeled rows from 2011--2013 across the training and validation files. Trial IDs are disjoint between each fit and evaluation. The Midterm and final-project Kaggle fits use the combined labeled data. We use log loss for probabilistic accuracy and ROC-AUC for ranking. Paired differences use 2,000 bootstrap resamples clustered by trial ID. Comparisons within individual ablations use matched fits. Small differences in the reference metrics across runs reflect refitting.
+
+\begin{table*}[t]
+\centering\small
+\caption{Main model results. A dagger marks the matched fine-tuning refit and a double dagger the matched calibration refit. Kaggle scores are reported public log losses on the respective competitions. Dashes indicate unavailable scores.}
+\label{tab:main}
+\begin{tabular}{llrrrr}
+\toprule
+Run & Model & Official loss & Forward loss & Forward AUC & Kaggle loss \\
+\midrule
+Part 1 & Pretrained HINT & -- & -- & -- & 0.61076 \\
+Original & Midterm & 0.55164 & 0.51914 & 0.7796 & 0.594 \\
+Frozen & A: embedding PCA in trees & 0.55101 & 0.51518 & 0.7852 & 0.59208 \\
+ & B: A + embedding MLP at 20\% & 0.55435 & 0.51088 & 0.7937 & 0.58671 \\
+\midrule
+Fine-tuning & B refit$^\dagger$ & 0.55289 & 0.51158 & 0.7929 & 0.58671 \\
+ & Fine-tuned BiomedBERT alone$^\dagger$ & 0.59005 & 0.52877 & 0.7704 & -- \\
+ & B + fine-tuned BiomedBERT at 20\%$^\dagger$ & 0.55507 & 0.51054 & 0.7970 & \textbf{0.58211} \\
+\midrule
+Calibration & B refit$^\ddagger$ & 0.55313 & 0.51186 & 0.7921 & -- \\
+ & B with logit calibration$^\ddagger$ & 0.55073 & \textbf{0.50532} & 0.7921 & -- \\
+ & Calibrated $C=4$ and normalized-embedding hybrid$^\ddagger$ & \textbf{0.54911} & 0.50680 & 0.7897 & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Results}
+\subsection{Part 1: HINT and Midterm diagnostics}
+The Midterm led pretrained HINT by 0.01676 in reported public log loss. The test predictions differed most in Phase I. HINT averaged 0.49 in Phase I versus 0.59 for the Midterm, with a Spearman correlation of 0.44. Phase III means were both about 0.71, with a Spearman correlation of 0.68. These comparisons use predictions only since the test labels are hidden.
+
+We joined outcome validation predictions to the five stopping-reason annotations using the trial-phase ID. All 198 annotated rows failed, and 19 carry multiple reasons. Table~\ref{tab:reason} counts any trial with $p\geq 0.5$ as predicted successful. Efficacy had the highest miss rate (65.0\%), above the 40.6\% expected from its phase mix. The Other category was also difficult (50.0\%). Small groups such as Funding have substantial sampling uncertainty.
+
+\begin{table}[t]
+\centering\small
+\caption{Midterm failures predicted as successes at $p\geq0.5$ on the official validation set. Categories can overlap.}
+\label{tab:reason}
+\begin{tabular}{lrrr}
+\toprule
+Reason & Rows & Missed & Miss rate \\
+\midrule
+Safety & 21 & 5 & 23.8\% \\
+Funding & 9 & 2 & 22.2\% \\
+Efficacy & 20 & 13 & 65.0\% \\
+Recruitment & 135 & 35 & 25.9\% \\
+Other & 34 & 17 & 50.0\% \\
+\midrule
+Any recorded reason & 198 & 63 & 31.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We also measured phase-macro ROC-AUC to give each phase equal weight and focus on ranking within phases. It was 0.775, compared with pooled ROC-AUC of 0.787. Phase III had the lowest log loss (0.502) and highest AUC (0.814), yet the worst failure F1 (0.55) and a failure miss rate of 58\% at the 0.5 threshold. Balanced accuracy rounded to 0.68 in all three phases. The pooled Brier score was 0.188 and expected calibration error was 0.034. Ranking, calibration, and the ability to flag failures at a fixed threshold expose different properties of the same predictions (Fig.~\ref{fig:cal}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{part1_report_calibration_roc.pdf}
+\caption{Midterm calibration and ROC curves on official validation. Reliability bins with fewer than five rows are omitted. ROC legends show AUC.}
+\label{fig:cal}
+\end{figure}
+
+As an additional check, we evaluated the old Midterm stopping-reason classifier on 171 distinct annotated trials after excluding those trials from its fitting and self-training pools. It reached 0.858 sample-wise F1 and 0.768 macro F1. Other had the lowest per-reason F1 (0.53). Five trials overlap with the earlier validation split used to tune that classifier.
+
+\begin{table*}[t]
+\centering\small
+\caption{Part 2 ablations across team experiments. Differences are changes in log loss relative to the matched reference in that row.}
+\label{tab:ablations}
+\begin{tabularx}{\textwidth}{@{}p{0.27\textwidth}p{0.11\textwidth}Y@{}}
+\toprule
+Change & Reference & Observed result \\
+\midrule
+ICD hierarchy prefixes and drug target/action/pathway blocks & Midterm & Full weights worsened both splits. Small block weights recovered most of the loss. A lexical $C=4$ retune accounted for most of the improvement in the lighter sweep. \\
+Grouped out-of-fold disease and drug success rates & Midterm & Trees and blend failed to gain. Some variants improved calibration while reducing ranking accuracy. \\
+Start year, trend correction and recency weights & Midterm & Uncorrected mean backtest loss 0.5505, extrapolated phase trend 0.5813, recency weighting 0.5494. \\
+Frozen embeddings in linear, tree and MLP models & Midterm & Direct concatenation with word features was sensitive to scaling. PCA in trees and an MLP branch improved forward performance (Table~\ref{tab:main}). \\
+Richer MLP encoders and phase heads & B & The best standalone design reached about 0.584 official, but richer branches did not improve the forward blend. \\
+RDKit counts, physicochemical and ADMET rules, fingerprints & Midterm / B & Fingerprints improved the Midterm forward loss by 0.0020 ($[-0.0036,-0.0004]$). Rules gave little gain. Adding fingerprints to B changed forward loss by $+0.0005$. \\
+Multi-task MLP with stopping reasons & B & Best forward change $-0.0009$ ($[-0.0021,+0.0003]$), with worse official loss. \\
+SPOT topics, MEXA-CTP similarities, LIFTED-style auxiliary heads and noise & B & Forward changes of $+0.0002$, $+0.0004$ and $+0.0007$, respectively. Their combination also worsened loss. \\
+Learned blend weights & B & Weights learned on one split did not consistently transfer. A constrained stack fitted on older holdouts gave 0.54990 official and 0.50806 forward, close to the fixed follow-up. \\
+Field-specific TF-IDF, character n-grams and phase interactions & B & Several lexical variants reduced point estimates relative to B. Phase interactions gave no forward advantage over a shared $C=4$ branch. \\
+Normalized linear and approximate RBF embedding models, CatBoost & B & Half-replacing the MLP with a normalized linear model helped forward loss. RBF features gave smaller gains, and added CatBoost trees worsened both splits. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Part 2: Ensemble performance}
+Adding the embedding PCA features to the trees reduced forward log loss from 0.51914 to 0.51518, and adding the MLP improved it to 0.51088. B's forward improvement over the Midterm was 0.00825 (95\% CI for the loss difference $[-0.01243,-0.00415]$), while the official difference was $+0.00270$ (CI $[-0.00268,+0.00833]$). Forward AUC increased from 0.780 to 0.794. The loss gain appeared in every phase, with the largest gain in Phase I ($-0.0159$). B also improved in both the lowest and highest quartiles of maximum eligibility-text similarity to training, so the gain was present across different levels of lexical overlap.
+
+
+
+
+
+Fine-tuning alone was worse than B on both splits and varied across seeds (forward loss 0.525--0.543). Blending it at 20\% gave a forward improvement of 0.00104 versus the matched B refit (95\% CI $[-0.0038,+0.0016]$) and slightly worsened official log loss. On the public leaderboard, the same blend scored 0.58211, a 0.00460 improvement over B, 0.01189 over the Midterm, and 0.02865 over HINT. We report the fine-tuned blend as our best public entry and B as our validation-supported reference.
+
+\subsection{Ablations and follow-up}
+Table~\ref{tab:ablations} summarizes the tested changes. The frozen MLP by itself produced 0.52022 on the forward holdout. Blending it with A produced a larger gain than applying embeddings directly to the lexical regression, where scaling was sensitive. Testing separate field encoders, phase-specific heads, and lexical SVD inputs made some MLPs stronger on official validation, but did not improve B on the forward split. Weighting the MLP more heavily improved forward point estimates but incurred a larger official penalty. We retained 20\% for B.
+
+
+
+The uncalibrated lexical and normalized-embedding hybrid improved four matched evaluations, including two earlier forward holdouts. Applying calibration brought it to 0.54911 official and 0.50680 forward, with loss differences versus B of $-0.00402$ and $-0.00506$. The latter had a 95\% interval of $[-0.00910,-0.00092]$. Calibrating B alone gave the best recent forward loss (0.50532) while preserving its ranking. A replay that fitted calibration on 2008--2009 and evaluated on 2010 slightly worsened each model relative to its uncalibrated version. These calibration candidates have no reported Kaggle scores.
+
+\section{Discussion}
+The clearest validation gain came from adding a biomedical representation to the Midterm's sparse word features. The two branches encode different aspects of the input, and the MLP improved the blend despite weaker standalone official performance. Main effects also persisted across different levels of text overlap. RDKit molecular fingerprints~\cite{rdkit} were useful on some trials with structures, including three efficacy misses corrected on the forward split. Only 39\% of test rows had a structure in the Part 2 feature column, and fingerprints added little to B. The small sample of reason labels and truncation of long criteria are possible limits on the multi-task and fine-tuning variants.
+
+Our final blends train their outcome models on task data and were evaluated under temporal shift. Pretrained HINT used fixed historical checkpoints, and its lower Phase I probabilities are consistent with a calibration difference. Calibration, ranking, and input coverage are possible explanations for the score gap. Distinguishing them would require the individual test outcomes. The higher observed success rates in recent historical cohorts (Fig.~\ref{fig:shift}) may partly reflect the benchmark's completion-date cutoff, which favors quickly completed trials near the boundary. The public scores from different competitions may also reflect different scoring subsets. A future external evaluation could test whether the gains persist on a separately labeled later cohort and under trial-phase-specific decision thresholds.
+
+\paragraph{Reproducibility.}
+The source package includes the Part 1 inference and evaluation notebooks, Jacob's frozen-embedding experiments, and Duaa's chemistry, multi-task and fine-tuning experiments. The Part 2 follow-up scripts produce the lexical, stacking and calibration tables. Figure~\ref{fig:cal} uses the Part 1 validation predictions and Fig.~\ref{fig:shift} from the Part 2 diagnostics notebook.
+
+\clearpage
+\begin{thebibliography}{9}
+\small
+\bibitem{hint}
+T. Fu, K. Huang, C. Xiao, L. M. Glass, and J. Sun.
+\href{https://doi.org/10.1016/j.patter.2022.100445}{HINT: Hierarchical interaction network for clinical-trial-outcome predictions}.
+\emph{Patterns}, 3(4):100445, 2022.
+\bibitem{hintcode}
+T. Fu et al. \href{https://github.com/futianfan/clinical-trial-outcome-prediction}{HINT official implementation and pretrained checkpoints}. GitHub repository.
+\bibitem{sklearn}
+F. Pedregosa et al.
+\href{https://jmlr.org/papers/v12/pedregosa11a.html}{Scikit-learn: Machine learning in Python}.
+\emph{JMLR}, 12:2825--2830, 2011.
+\bibitem{pubmedbert}
+Y. Gu et al.
+\href{https://doi.org/10.1145/3458754}{Domain-specific language model pretraining for biomedical natural language processing}.
+\emph{ACM Trans. Comput. Healthcare}, 3(1), 2021.
+\bibitem{neuml}
+NeuML. \href{https://huggingface.co/NeuML/pubmedbert-base-embeddings}{PubMedBERT sentence embeddings}. Hugging Face model card.
+\bibitem{spot}
+Z. Wang, C. Xiao, and J. Sun.
+\href{https://arxiv.org/abs/2304.05352}{SPOT: Sequential predictive modeling of clinical trial outcome with meta-learning}.
+\emph{KDD}, 2023.
+\bibitem{mexa}
+Y. Zhang, X. Liu, and F. Murai.
+\href{https://doi.org/10.1137/1.9781611978520.51}{MEXA-CTP: Mode experts cross-attention for clinical trial outcome prediction}.
+\emph{SIAM SDM}, 2025.
+\bibitem{lifted}
+W. Zheng et al.
+\href{https://aclanthology.org/2025.findings-emnlp.396/}{LIFTED: Multimodal clinical trial outcome prediction via large language models and mixture-of-experts}.
+\emph{Findings of EMNLP}, 2025.
+\bibitem{rdkit}
+G. Landrum et al. \href{https://www.rdkit.org/}{RDKit: Open-source cheminformatics}. Software.
+\end{thebibliography}
+\end{document}

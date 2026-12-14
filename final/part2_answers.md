@@ -1,0 +1,49 @@
+# Part 2. Improving clinical trial outcome prediction
+
+## Methods
+
+The Midterm model blends a TF-IDF logistic regression (70% of the logit) and histogram gradient boosting (30%). The regression uses word unigrams and bigrams from eligibility criteria, diseases, drug names and ICD codes. The trees use 100 truncated SVD components of the same sparse text representation, trial-level counts and phase flags. TF-IDF relies on recurring terms, and both branches use the same representation. A change in trial terminology can therefore affect both branches.
+
+We added four frozen biomedical sentence embeddings per trial. We encoded inclusion and exclusion items separately and mean-pooled each set of items. We also embedded the disease and drug lists. Each vector has 768 dimensions. Model A augments the Midterm trees with 32 PCA components of the concatenated embeddings. Model B blends A (80%) with an embedding-only PyTorch MLP (20%) in logit space. The MLP takes the four standardized vectors and phase indicators, uses a 256-unit hidden layer with GELU and dropout, and averages five seeds. Early stopping uses a grouped 10% split of the fitting data. [PubMedBERT sentence embedding model card](https://huggingface.co/NeuML/pubmedbert-base-embeddings)
+
+We fit on the 8,037 official training rows and evaluated on the 1,013 official validation rows. Test trials started in 2014–2021, after the last labeled start year. To measure sensitivity to this shift, we also fit on 6,885 training rows dated through 2010 and evaluated on 1,285 labeled rows from 2011–2013. No trial ID appeared in both the fit and evaluation rows of either comparison. Log loss was the primary metric, and ROC-AUC measured ranking. For test prediction, B was refit on all 9,050 labeled rows.
+
+## Results
+
+| Model | Official log loss | Forward log loss | Forward ROC-AUC | Kaggle log loss |
+|---|---:|---:|---:|---:|
+| Pretrained HINT | — | — | — | 0.61076 |
+| Midterm | 0.55164 | 0.51914 | 0.77957 | 0.59400 |
+| A: Midterm with embedding PCA in the trees | **0.55101** | 0.51518 | 0.78521 | 0.59208 |
+| B: A with embedding MLP | 0.55435 | **0.51088** | **0.79369** | **0.58671** |
+| Embedding MLP alone | 0.59797 | 0.52022 | 0.77816 | — |
+
+B improved forward log loss by 0.00825 relative to the Midterm. The paired 95% bootstrap interval for the difference was [−0.01243, −0.00415], using 2,000 resamples grouped by trial ID. B's official loss was 0.00270 higher (95% interval [−0.00268, 0.00833]). On the forward holdout, loss improved in Phase I (−0.0159), Phase II (−0.0080) and Phase III (−0.0052). Eligibility criteria were also stratified by their maximum TF-IDF cosine similarity to a training trial. B helped in both the lowest- and highest-similarity quartiles (−0.0131 and −0.0128), so gains were present across different levels of lexical overlap.
+
+The ablations supported retaining two views of the input. Adding ICD prefixes and drug-knowledge blocks at full weight increased official and forward loss. Historical success-rate features also failed to help the blend. Explicitly extrapolating phase-specific time trends increased mean log loss across three backtests from 0.5505 to 0.5813. The embedding MLP alone was weaker on official validation, but adding it to A improved forward log loss by 0.00430 and forward AUC by 0.00848. We selected the conservative 20% weight using the two validation schemes because it retained a forward gain with a smaller official penalty than 30% or 40%.
+
+![Trial success rates by start year and paired validation differences](figures/part2_temporal_validation.png)
+
+*Left* shows observed success fractions for historical year bins. Test outcomes are hidden. *Right* shows each candidate's log loss minus the Midterm's on official validation and the forward holdout, with paired 95% trial-cluster bootstrap intervals.
+
+## Comparison with HINT
+
+On the reported Kaggle scores, B improved on the Midterm by 0.00729 and on pretrained HINT by 0.02405. B was fitted on the task's labeled data and combined lexical features with biomedical sentence embeddings. HINT used its existing phase-specific checkpoints without retraining. On Phase I test trials, B predicted a mean success probability of 0.583 and HINT predicted 0.494, while the observed Phase I success fraction was about 0.66 in the latest labeled year bin. This is consistent with a calibration difference under temporal shift. Hidden test labels prevent us from assigning the overall score gap to calibration or to a particular phase. The Kaggle scores come from separate competition leaderboards, so the exact gaps depend on how each leaderboard selected its scoring rows. [HINT paper](https://doi.org/10.1016/j.patter.2022.100445)
+
+
+## Follow-up model selection
+
+A follow-up candidate increases the lexical regression's `C` from 2 to 4 and assigns 10% of the overall logit to a regularized linear model on four individually normalized embeddings. The MLP retains 10%, and the embedding trees retain 24%. We compared against a fresh refit of B.
+
+| Evaluation | B log loss | Follow-up log loss | Difference |
+|---|---:|---:|---:|
+| Official validation | 0.55313 | 0.54950 | −0.00363 |
+| Forward 2011–2013 | 0.51186 | 0.50801 | −0.00385 |
+| Forward 2008–2009 | 0.58800 | 0.58567 | −0.00233 |
+| Forward 2010 | 0.57267 | 0.57049 | −0.00218 |
+
+The follow-up improved log loss across all four evaluations. Trial-cluster bootstrap intervals for the change were [−0.00725, +0.00024] on official validation and [−0.00746, −0.00007] on the 2011–2013 holdout. The earlier intervals both included zero. On the 2011–2013 holdout, ROC-AUC decreased from 0.79212 to 0.78968. A more flexible kernel, an additional CatBoost branch and phase-specific lexical weights did not provide a consistent advantage. A blend with weights learned on the older holdouts scored 0.54990 official and 0.50806 forward, close to the fixed follow-up model. Fitting a logit slope and intercept on only the 2008–2010 held-out predictions brought the follow-up to **0.54911 official and 0.50680 forward**. The paired intervals for its difference from refit B were [−0.00848, +0.00073] and [−0.00910, −0.00092], respectively. Calibrating B directly reached 0.50532 forward and 0.55073 official, so the preferred follow-up trades a small amount of forward loss for stronger official performance. The calibrated follow-up was refit on all 9,050 labeled rows and exported as an experimental Kaggle candidate. The leaderboard scores in the results table refer to the original submissions.
+
+## Reproduction
+
+The figure and diagnostic tables are generated by `part2_final_model.ipynb`. The refit script `part2_final.py` reads the outcome files and cached embeddings, evaluates the final candidates and exports predictions in Kaggle template order. A local CPU refit reproduced the direction and magnitude of the forward improvement (B 0.5119 vs. Midterm 0.5201). The submitted prediction CSV and original score tables are the reference for the reported Kaggle results.

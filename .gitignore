@@ -1,7 +1,9 @@
 # Data (Kaggle data must not be redistributed; share via Drive)
 data/
 *.csv
-!final/submissions/*.csv
+!final/submissions/**/*.csv
+!final/results/midterm_kaggle_predictions.csv
+!final/results/midterm_reason_predictions_val.csv
 
 # Model artifacts / embeddings
 *.ckpt
@@ -29,3 +31,11 @@ venv/
 *.log
 *.out
 *.synctex.gz
+
+# Local grading references and generated previews
+/midtermpastreports/
+/final/cache/
+/final/hint_walkthrough.html
+/final/figures/hint_phase_ii_inference.png
+/report/cvpr.sty
+/final/HINT paper.pdf

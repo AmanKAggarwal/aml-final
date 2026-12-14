@@ -10,8 +10,23 @@ Start with **`TEAM_SUMMARY.md`**: a plain-language summary of the midterm model,
 
 Each folder has a `RESULTS.md` with tables. Validation labels are never used for fitting (asserted in the scripts).
 
-Running: the scripts were run from local copies with these paths. `multitask/*.py` go next to Jacob's `final/*.py`
-(they import `part2_final`, `part2_embed_eval`, ...) and read `../data/part1` + `../data/embeddings`;
-they also need `admet/molecule_features.py` on the path. `admet/run_admet.py` expects `midterm_model.py` next to it and
-the Kaggle CSVs in `../cs-5785-final-2026-part-1`. The fine-tuning script reads `outcome_*.csv` from `/content` in Colab.
-`finetune/eval_finetune.py` expects `finetune_out/` (= `predictions/`) and Jacob's `final_test_preds.csv`.
+Run the chemistry experiments from `final/duaa/admet/`:
+
+```sh
+PYTHONPATH=../.. python run_admet.py
+python reason_errors.py
+```
+
+Run the multi-task and related experiments from `final/`:
+
+```sh
+PYTHONPATH=.:duaa/admet python duaa/multitask/part2_multitask.py
+PYTHONPATH=. python duaa/multitask/part2_paper_ideas.py
+PYTHONPATH=. python duaa/multitask/part2_stack.py
+```
+
+The Colab fine-tuning notebook reads the three outcome CSVs from `/content`. From the
+repository root, run `python final/duaa/finetune/eval_finetune.py --output-dir /tmp/aml-finetune`
+to rebuild the submitted predictions from the saved runs. To rescore the validation
+sweep, pass `--validation-preds final/results/multitask_preds.csv` after rerunning
+the multi-task experiment. The original validation scores are in [`finetune/results/`](finetune/results/).

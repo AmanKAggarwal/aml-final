@@ -19,7 +19,7 @@ from sklearn.metrics import log_loss, roc_auc_score
 import midterm_model as mm
 from molecule_features import trial_features, column_groups
 
-DATA = "../cs-5785-final-2026-part-1"
+DATA = "../../../data/part1"
 SEEDS = range(5)
 N_BOOT = 2000
 

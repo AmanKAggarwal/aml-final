@@ -20,10 +20,10 @@ Findings
   (time-shifted 0.525-0.543; official 0.588-0.616). Too little data (~6-8k trials) for 110M parameters.
 - In the blend it adds at most -0.001 on future trials (not significant) and hurts the official split.
 - Correlation with B on logits 0.81-0.88: not much new information.
-- Conclusion: keep B. `submission_B_plus_finetuned_0.2.csv` exists only as an optional Kaggle check.
+- Validation favored B as the reference model. The 20% blend was selected on the time-shifted split for the Kaggle comparison.
 
 ## Kaggle public leaderboard (2026-12-14)
-- B alone (`part2_emb_trees_mlp02.csv`): 0.58671
-- **B + fine-tuned 0.2** (`submission_B_plus_finetuned_0.2.csv`): **0.58211**
+- B alone ([Model B predictions](../../submissions/candidates/part2_emb_trees_mlp02.csv)): 0.58671
+- **B + fine-tuned 0.2** ([final Part 2 predictions](../../submissions/part2_final_submission.csv)): **0.58211**
 - The 0.2 weight was chosen on the time-shifted split before seeing Kaggle; other weights were not submitted,
   to avoid fitting the public leaderboard.

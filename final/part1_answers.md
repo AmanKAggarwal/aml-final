@@ -44,7 +44,7 @@ We ran the three pretrained checkpoints in Colab without retraining (`part1_hint
 ### Kaggle log loss
 | Model | Kaggle log loss |
 |---|---|
-| Pretrained HINT | TODO: fill in after submitting |
+| Pretrained HINT | 0.61076 |
 | Our Midterm Part 2 model | 0.594 |
 
 ### Comparing the two sets of test predictions
@@ -66,7 +66,7 @@ The test labels are hidden, so this table compares the two models with each othe
 - HINT is more cautious on Phase I. Its mean is 0.49 against our 0.59, and it never goes above 0.70 while ours reaches 0.94. Its Phase II predictions stay above 0.34. Predictions near the middle separate trials less well, but they also avoid large log-loss penalties on confident mistakes.
 - HINT may be miscalibrated for later trials. Its checkpoints were trained on trials before 2014, and later trials succeed more often, as we found in the Midterm. Its lower Phase I level could hurt log loss. The HINT paper also reports weak Phase I separation (ROC-AUC 0.58).
 - The models use different signals: molecules, the ICD hierarchy and BERT text for HINT, TF-IDF word statistics for ours. A moderate correlation (0.64 overall) suggests they make different errors, so blending them is worth trying in Part 2.
-- TODO after Kaggle: say which model wins on log loss and whether the gap fits the Phase I calibration and time-shift points above.
+- The Midterm had lower public Kaggle log loss (0.594 versus 0.61076). HINT's lower mean in Phase I is consistent with a calibration difference under temporal shift. The hidden labels prevent attributing the score gap to a particular phase.
 
 <details><summary>Code that reproduces the comparison table</summary>
 
@@ -74,7 +74,7 @@ The test labels are hidden, so this table compares the two models with each othe
 import pandas as pd
 from scipy.stats import spearmanr
 h = pd.read_csv("submissions/hint_part1_submission.csv")
-m = pd.read_csv("../../midterm/outputs/part2_submission_final.csv")
+m = pd.read_csv("results/midterm_kaggle_predictions.csv")
 d = h.merge(m, on="ID", suffixes=("_hint", "_mid"))
 d["phase"] = d.ID.str.split("_").str[1]
 for ph, g in [("All", d)] + list(d.groupby("phase")):

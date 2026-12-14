@@ -7,7 +7,7 @@ forward : 2011-2013 train+val trials, reasons from stopping_reason_train/val.csv
 import numpy as np
 import pandas as pd
 
-D = "../cs-5785-final-2026-part-1"
+D = "../../../data/part1"
 REASONS = ["Safety", "Funding", "Efficacy", "Recruitment", "Other"]
 MODELS = {"Midterm": "Midterm", "+ fingerprints": "+ fingerprints (SVD 16)", "+ all molecule": "+ all molecule features (NaN)"}
 

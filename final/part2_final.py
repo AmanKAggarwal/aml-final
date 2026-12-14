@@ -12,12 +12,13 @@ Candidates are logit averages of these. Each is run three ways:
 Bootstrap: 2,000 resamples of eval *trials* (clustered by trial_id; a trial can appear once per phase),
 paired against the Midterm blend.
 
-Run from final/:  ../.venv/bin/python part2_final.py
+Run from the repository root: python final/part2_final.py
   -> results/final_scores.csv, results/final_bootstrap.csv, results/final_preds_{official,forward}.csv,
-     results/final_test_preds.csv
+     results/final_test_preds.csv and results/part2_emb_trees_mlp02.csv
 """
-import os
+import argparse
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -28,13 +29,47 @@ from sklearn.preprocessing import StandardScaler
 
 import midterm_model as mm
 import part2_features as pf
-from part2_embed_eval import load_embeddings, mlp_predict
+from part2_embed_eval import PARTS, mlp_predict
 from part2_rates import _hgb, score
 from part2_sweep import schemes
 
 N_TREE_SEEDS = 5
 N_MLP_SEEDS = 5
 N_BOOT = 2000
+FINAL_DIR = Path(__file__).resolve().parent
+SELECTED_MODEL = "Midterm LR + emb trees + MLP 0.2"
+
+
+def data_directory():
+    data_root = FINAL_DIR.parent / "data"
+    required = [f"outcome_{split}.csv" for split in ("train", "val", "test")]
+    required.append("sample_submission.csv")
+    for path in (data_root / "part2", data_root / "part1", data_root):
+        if all((path / filename).is_file() for filename in required):
+            return path
+    raise FileNotFoundError(f"Expected outcome train, val, test and sample submission CSVs under {data_root}")
+
+
+def aligned_embeddings(frame):
+    directory = FINAL_DIR.parent / "data" / "embeddings"
+    embedding_ids = pd.Index(np.load(directory / "ids.npy").astype(str))
+    ids = pd.Index(frame["ID"])
+    if not embedding_ids.is_unique or not ids.is_unique or set(embedding_ids) != set(ids):
+        raise ValueError("The cached embeddings and outcome files must have the same unique IDs")
+    order = embedding_ids.get_indexer(ids)
+    return np.hstack([np.load(directory / f"{part}.npy")[order] for part in PARTS]).astype(np.float32)
+
+
+def kaggle_submission(predictions, template, candidate=SELECTED_MODEL):
+    expected = pd.Index(template["ID"])
+    indexed = predictions.set_index("ID")
+    if (len(expected) != 1500 or not expected.is_unique or not indexed.index.is_unique
+            or set(expected) != set(indexed.index)):
+        raise ValueError("Predictions and template must have the same 1,500 unique IDs")
+    probabilities = indexed.loc[expected, candidate].to_numpy()
+    if not (np.isfinite(probabilities) & (probabilities >= 0) & (probabilities <= 1)).all():
+        raise ValueError("Submission must contain finite probabilities in [0, 1]")
+    return template.assign(label=probabilities)
 
 
 def components(frame, E, fit_rows, eval_rows):
@@ -101,9 +136,15 @@ def bootstrap(y, preds, clusters, base="Midterm", n=N_BOOT, seed=0):
 
 
 def main():
-    os.makedirs("results", exist_ok=True)
-    frame = pf.load_frame("../data/part1")
-    E = load_embeddings(frame)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=FINAL_DIR / "results")
+    args = parser.parse_args()
+    data_dir = args.data_dir or data_directory()
+    output_dir = args.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    frame = pf.load_frame(data_dir)
+    E = aligned_embeddings(frame)
     y, split, tid = frame["label"].values, frame["split"].values, frame["trial_id"].values
     runs = dict(schemes(frame))
     runs["test"] = (np.flatnonzero(np.isin(split, ["train", "val"])), np.flatnonzero(split == "test"))
@@ -113,18 +154,20 @@ def main():
         cands = candidates(components(frame, E, fit_rows, eval_rows))
         out = pd.DataFrame({"ID": frame["ID"].values[eval_rows], **cands})
         if name == "test":
-            out.to_csv("results/final_test_preds.csv", index=False)
+            out.to_csv(output_dir / "final_test_preds.csv", index=False)
+            template = pd.read_csv(data_dir / "sample_submission.csv")
+            kaggle_submission(out, template).to_csv(output_dir / "part2_emb_trees_mlp02.csv", index=False)
         else:
             yt = y[eval_rows]
             out.insert(1, "label", yt)
-            out.to_csv(f"results/final_preds_{name}.csv", index=False)
+            out.to_csv(output_dir / f"final_preds_{name}.csv", index=False)
             scores += [{"scheme": name, "candidate": k, **score(yt, p)} for k, p in cands.items()]
             boots.append(bootstrap(yt, cands, tid[eval_rows]).assign(scheme=name))
         print(f"{name}: fit {len(fit_rows)}, predict {len(eval_rows)}, {time.time() - t:.0f}s", flush=True)
 
     scores, boots = pd.DataFrame(scores), pd.concat(boots)
-    scores.to_csv("results/final_scores.csv", index=False)
-    boots.to_csv("results/final_bootstrap.csv", index=False)
+    scores.to_csv(output_dir / "final_scores.csv", index=False)
+    boots.to_csv(output_dir / "final_bootstrap.csv", index=False)
     pd.set_option("display.width", 220)
     print(scores.pivot_table(index="candidate", columns="scheme", values=["log_loss", "roc_auc", "ece"], sort=False).round(4))
     print(boots.round(4).to_string(index=False))
