@@ -25,5 +25,5 @@ Findings
 ## Kaggle public leaderboard (2026-12-14)
 - B alone (`part2_emb_trees_mlp02.csv`): 0.58671
 - **B + fine-tuned 0.2** (`submission_B_plus_finetuned_0.2.csv`): **0.58211**
-- `submission_B_plus_finetuned_0.1.csv` and `_0.3.csv` were made as checks of the weight; 0.2 was chosen
-  on the time-shifted split before seeing Kaggle, so it stays the pick.
+- The 0.2 weight was chosen on the time-shifted split before seeing Kaggle; other weights were not submitted,
+  to avoid fitting the public leaderboard.
