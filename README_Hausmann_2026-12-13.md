@@ -142,7 +142,7 @@ This also helps explain why we should beat HINT: HINT's checkpoints were trained
 ### Experiment 4: pretrained PubMedBERT embeddings ✅
 *Code: `part2_embed.py` (computes and caches embeddings) and `part2_embed_eval.py` → `results/embed_eval.csv`*
 
-Following HINT, the criteria are split into **Inclusion** and **Exclusion** sections and then into bullet items. Each distinct item is embedded with **`NeuML/pubmedbert-base-embeddings`** (a sentence-transformers model, 768 dimensions) and averaged per section. The disease list and drug list get one embedding each. The result is 4 × 768 features per trial, cached in `data/embeddings/*.npy`. On a GTX 1650 this took about 55 minutes (roughly 400k criterion items).
+Following HINT, the criteria are split into **Inclusion** and **Exclusion** sections and then into bullet items. Each distinct item is embedded with **`NeuML/pubmedbert-base-embeddings`** (a sentence-transformers model, 768 dimensions) and averaged per section. The disease list and drug list get one embedding each. The result is 4 × 768 features per trial, cached in `data/embeddings/*.npy`. **These files are committed on this branch**, so after pulling there's no need to rerun the embedding step. On a GTX 1650 it took about 55 minutes (roughly 400k criterion items).
 
 | Model | Official log loss | Time-shifted log loss | Official AUC | Time-shifted AUC |
 |---|---|---|---|---|
@@ -224,7 +224,8 @@ All use 5 seeds, AdamW, and early stopping on a grouped 10% split.
 | `part2_sweep.py` | Experiment 1b: block weight / C sweep; blend with unchanged trees |
 | `part2_rates.py` | Experiment 2: out-of-fold historical success-rate features |
 | `part2_timeshift.py` | Experiment 3: time-shift backtests and corrections |
-| `part2_embed.py` | Computes PubMedBERT embeddings into `data/embeddings/` (run once; GPU recommended) |
+| `part2_embed.py` | Computes PubMedBERT embeddings into `data/embeddings/` (already done; the output is committed, see below) |
+| `../data/embeddings/*.npy` | The PubMedBERT embeddings: `inclusion`, `exclusion`, `diseases`, `drugs` (10,550 × 768 each) and `ids` (trial IDs in row order); 125 MB, force-added |
 | `part2_embed_eval.py` | Experiment 4: embedding models and blends (includes the PyTorch MLP) |
 | `part2_final.py` | Final candidates: both evaluations with bootstrap CIs, plus the train+val refit and test predictions |
 | `part2_mlp.py` | Experiment 5: improved MLP architectures inside the blend (run after `part2_final.py`; it reads its saved predictions) |
@@ -235,7 +236,7 @@ All use 5 seeds, AdamW, and early stopping on a grouped 10% split.
 
 Approximate runtimes on a laptop (12 cores, ~4 GB RAM available to WSL, GTX 1650): ablation ~15 min, sweep ~25 min, rates ~4 min, time-shift ~13 min, embedding ~55 min (GPU), embedding eval ~15 min, final candidates ~10 min, MLP architectures ~8 min.
 
-**Note:** the repo's `.gitignore` excludes `*.csv` outside `final/submissions/`. The `final/results/*.csv` tables were force-added (`git add -f`), so they're on this branch, about 1.3 MB; `.gitignore` itself is unchanged. If you rerun a script, add its updated CSVs with `git add -f` too. The `.log` files are not committed. The embeddings (`data/embeddings/*.npy`, about 130 MB) are not in git; share them through the Drive or rerun `part2_embed.py`.
+**Note:** the repo's `.gitignore` excludes `*.csv` outside `final/submissions/`. The `final/results/*.csv` tables were force-added (`git add -f`), so they're on this branch, about 1.3 MB; `.gitignore` itself is unchanged. If you rerun a script, add its updated CSVs with `git add -f` too. The `.log` files are not committed. The embeddings (`data/embeddings/*.npy`, 125 MB) are also force-added on this branch, so a pull gives you everything needed to run `part2_embed_eval.py`, `part2_final.py` and `part2_mlp.py`. Please **don't regenerate and recommit them**: every recommit adds another 125 MB to the repo history permanently. The rest of `data/` (the Kaggle CSVs) is still ignored; download those from Kaggle.
 
 ---
 
@@ -269,9 +270,10 @@ Pushed as branch **`hausmann-part2-features`** (created from `main`), for the gr
   - `final/submissions/part2_emb_trees.csv`
   - `final/submissions/part2_emb_trees_mlp02.csv`
   - `final/results/*.csv` (all result tables and saved predictions, force-added)
+  - `data/embeddings/*.npy` (the PubMedBERT embeddings, 125 MB, force-added in a second commit)
 - **Not changed:** no existing file is modified. The Part 1 Q2 edits are not included (see Section 5).
 - **Not in git:**
-  - `data/` (Kaggle CSVs and `data/embeddings/*.npy`)
+  - `data/part1/`, `data/part2/` (the Kaggle CSVs)
   - `final/results/*.log`
   - `.venv/`
 
