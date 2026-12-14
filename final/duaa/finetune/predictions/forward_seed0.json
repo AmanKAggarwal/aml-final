@@ -1,0 +1,43 @@
+{
+ "temperature": 1.5784130096435547,
+ "best_holdout_logloss": 0.6281439469900353,
+ "history": [
+  {
+   "step": 194,
+   "epoch": 0.4981448620745281,
+   "holdout_logloss": 0.6438389853431868
+  },
+  {
+   "step": 388,
+   "epoch": 0.9988707856105824,
+   "holdout_logloss": 0.6331063537030299
+  },
+  {
+   "step": 582,
+   "epoch": 1.4981448620745281,
+   "holdout_logloss": 0.643186526429171
+  },
+  {
+   "step": 776,
+   "epoch": 1.9988707856105825,
+   "holdout_logloss": 0.6281439469900353
+  },
+  {
+   "step": 970,
+   "epoch": 2.498144862074528,
+   "holdout_logloss": 0.6916501451581603
+  },
+  {
+   "step": 1164,
+   "epoch": 2.9988707856105825,
+   "holdout_logloss": 0.6708610797746035
+  }
+ ],
+ "model": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+ "settings": {
+  "MAX_LEN": 512,
+  "EPOCHS": 3,
+  "BATCH": 16,
+  "LR": 2e-05
+ }
+}
