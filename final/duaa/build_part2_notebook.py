@@ -29,6 +29,15 @@ to rerun Duaa's ablation scripts.
 
 **Data:** put the Kaggle files in `../data/part1/` (Jacob's scripts) and `../data/` (Part 1 notebook)."""))
 
+C.append(md("""## Summary of results
+
+- **Final model:** B + 20% fine-tuned BiomedBERT (logit average). B = Midterm logistic regression + trees with
+  PubMedBERT embedding PCA + an MLP on the embeddings.
+- **Kaggle (public log loss):** final **0.58211**, B 0.58671, Midterm 0.594, pretrained HINT 0.61076.
+- **Main validated gain:** on the forward split (later trials, like the test set), B lowers log loss vs the Midterm
+  by 0.0088 (95% CI [-0.0130, -0.0049]) and raises AUC from 0.778 to 0.793; fine-tuning adds a further -0.0010.
+- **Full written answers** to the required questions (final model choice, Midterm limitations, gains, why we beat
+  HINT) are in **Section 9**."""))
 C.append(code("""import os, sys, time, warnings
 warnings.filterwarnings("ignore")
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
@@ -126,6 +135,13 @@ display(main.round(4))
 b = pd.concat(boots)
 display(b[["split", "candidate", "d_logloss", "d_logloss_lo", "d_logloss_hi", "p_better", "d_auc"]].round(4))"""))
 
+C.append(md("""**Observations.** On the official split A and B are within noise of the Midterm (B: +0.0015, 95% CI
+[-0.0041, +0.0071]). On the forward split, which looks like the test set (later trials), B is clearly better: -0.0088
+log loss (CI [-0.0130, -0.0049], better in 100% of resamples) and +0.015 AUC. The MLP alone is much worse than the
+Midterm on the official split, yet it improves the blend: it makes different mistakes from the word-based model,
+and averaging models with different errors reduces variance. Because the two splits disagree on size of the gain, we
+use the forward split to choose among models (test trials start in 2014-2021) and the official split as a check that
+the official score does not get clearly worse."""))
 C.append(md("## 4. Where B gains: per phase (forward split)"))
 C.append(code("""fit_rows, eval_rows = SPLITS["forward"]
 ph, yt = frame["phase"].values[eval_rows], y[eval_rows]
@@ -137,6 +153,8 @@ for p in PHASES:
 per = pd.DataFrame(per); per["B - Midterm"] = per["B log loss"] - per["Midterm log loss"]
 display(per.round(4))"""))
 
+C.append(md("""**Observations.** B is better in every phase. The gain is largest in Phase I (-0.016), the phase with the
+fewest training rows (1,012), where a representation that carries over between related wording helps most."""))
 C.append(md("""## 5. Ablations
 
 Every row is a controlled comparison against a matched reference (Midterm or B) on both splits.
@@ -177,6 +195,11 @@ ax.set_yticks(yy); ax.set_yticklabels([f"{c}  [vs {r}]" for c, r in zip(f.candid
 ax.set_xlabel("change in forward log loss (95% CI); negative = better", fontsize=8)
 fig.tight_layout(); fig.savefig("figures/part2_ablation_forest.png", dpi=200); plt.show()"""))
 
+C.append(md("""**Observations.** Only molecular fingerprints on the Midterm improved the forward split with an interval that
+excludes zero (-0.0020). Every addition to B (fingerprints, multi-task stopping-reason head, SPOT-style topics,
+MEXA-CTP-style similarities, LIFTED-style training) was neutral or worse: once B has the embeddings, these ideas add
+little that is new. Jacob's ablations show the same for ICD prefixes, drug knowledge, history rates and year
+corrections. We kept B's simpler design."""))
 C.append(md("## 6. Stopping-reason errors: Midterm vs + molecular fingerprints"))
 C.append(code("""re_ = pd.read_csv("duaa/admet/results/reason_errors.csv")
 display(re_[["scheme", "group", "n", "with molecule", "Midterm", "+ fingerprints"]])"""))
@@ -218,6 +241,11 @@ for ax, name in zip(axes, ["forward", "official"]):
 axes[0].set_ylabel("log loss", fontsize=8)
 fig.tight_layout(); fig.savefig("figures/part2_finetune_weight.png", dpi=200); plt.show()"""))
 
+C.append(md("""**Observations.** Fine-tuned BiomedBERT alone is worse than B on both splits and unstable across seeds (forward
+0.525-0.543): 8,000 trials is little data to fine-tune 110M parameters, and 34% of trials had their criteria cut at
+512 tokens. But its predictions correlate only 0.81-0.88 with B's, so a small share adds new information: at 20% the
+forward split improves slightly (-0.0010, CI crosses zero) while the official split worsens (+0.0022). On Kaggle the
+blend scored 0.58211 vs 0.58671 for B. The 20% weight was chosen on the forward split before submitting."""))
 C.append(md("""## 8. Final model and Kaggle
 
 Final model: **B + 20% fine-tuned BiomedBERT** (logit space). B is refit on train + val (Jacob's `part2_final.py`
@@ -256,6 +284,48 @@ dist.columns = [f"{m} {s}" for m, s in dist.columns]
 display(dist.join(base).round(3))
 print("Spearman by phase:", {p: round(cmp_[cmp_.phase == p][["HINT", "final"]].corr("spearman").iloc[0, 1], 3) for p in PHASES})
 print(f"total runtime {time.time() - t0:.0f}s")"""))
+
+C.append(md("""## 9. Answers to the Part 2 questions
+
+**Final model and why we chose it.** Our final model is **B + 20% fine-tuned BiomedBERT** (logit average; B = 0.56
+Midterm logistic regression + 0.24 trees with embedding PCA + 0.20 embedding MLP). We chose it on the forward split,
+which matches the test setting (later trials), before submitting to Kaggle. It has the best forward log loss in the
+sweep (0.5105) and the best public Kaggle score (0.58211). B alone is our fallback: its forward gain over the
+Midterm is clearly significant, while the extra gain from fine-tuning is small and its interval crosses zero.
+
+**1. Limitations of the Midterm model that motivated the change.**
+- *Exact-word features.* TF-IDF only matches words seen in training. Test trials start in 2014-2021, with new
+  drugs and new wording, so exact-word matches carry over poorly (Section 1).
+- *One representation, two models.* The logistic regression and the trees both use the same TF-IDF matrix, so their
+  errors are correlated and blending them helps little.
+- *Blind to meaning.* Two criteria that mean the same thing with different words look unrelated. Part 1 Q3 shows the
+  consequence: 65% of efficacy failures were predicted successful.
+- *Selected on a random split only.* The official validation split is mixed in time, so it does not test whether the
+  model holds up on later trials.
+
+**2. Gains of the final model.**
+- *Predictive:* forward log loss 0.5204 -> 0.5116 for B (-0.0088, CI [-0.0130, -0.0049]) and 0.5105 with
+  fine-tuning; forward AUC 0.778 -> 0.793; better in every phase, most in Phase I. Kaggle: Midterm 0.594 -> B
+  0.58671 -> final 0.58211.
+- *Structural:* the final model adds two representations that do not depend on exact words: frozen PubMedBERT
+  embeddings of each part of the trial, and an end-to-end fine-tuned BiomedBERT. They make different errors from the
+  word model (correlation 0.81-0.88), and averaging different errors reduces variance.
+
+**3. Why the final model beats HINT** (Kaggle 0.58211 vs 0.61076 on the same 1,500 test trials).
+- *Calibration (empirical, Section 8).* Log loss punishes probabilities that are systematically off. HINT's average
+  Phase I prediction is 0.494, below the 0.567 success rate in the labeled data; ours is 0.583. In Phase III, where
+  the two models agree in level (0.71 vs 0.71) and rank (Spearman 0.71), the gap is mostly elsewhere.
+- *Selection for the time shift (theoretical).* HINT's released checkpoints were trained once on the same pre-2014
+  benchmark trials with a random split and never chosen for later trials. We chose every component on a forward
+  split.
+- *Fit to this task's objective.* Every part of our model is trained and weighted for log loss on this data; HINT's
+  checkpoints are used as they are, with no recalibration.
+- *Ensemble.* Our model averages four models with different inputs, which lowers variance; HINT is a single network.
+- *Caveat:* test labels are hidden, so we cannot split the gap between these reasons exactly.
+
+**Leakage checks.** Validation labels are never used to fit any model in the official split; the forward split fits
+only on train rows starting by 2010; no trial id appears in both fitting and scoring rows (Section 2). We did not use
+published statistics of the benchmark's test set."""))
 
 nb = nbf.v4.new_notebook(); nb.cells = C
 nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
