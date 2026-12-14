@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, roc_curve
+from threadpoolctl import threadpool_limits
 
 from midterm_model import PHASES, load_frame, predict_midterm
 
@@ -12,18 +13,17 @@ FINAL_DIR = Path(__file__).resolve().parent
 
 
 def validation_predictions():
-    cache = FINAL_DIR / "cache" / "midterm_val_predictions_clean.csv"
-    if cache.is_file():
-        return pd.read_csv(cache)
     root = FINAL_DIR.parent / "data"
     directory = root / "part1" if (root / "part1" / "outcome_val.csv").is_file() else root
     frame = load_frame(directory)
     validation = frame.loc[frame["split"].eq("val"), ["phase", "label"]].copy()
-    return validation.assign(prob=predict_midterm(frame))
+    with threadpool_limits(limits=2):
+        return validation.assign(prob=predict_midterm(frame, fit="train", predict="val"))
 
 
-def main():
-    predictions = validation_predictions()
+def main(predictions=None):
+    if predictions is None:
+        predictions = validation_predictions()
     plt.rcParams.update({"font.size": 7, "axes.titlesize": 8, "legend.fontsize": 6.5})
     fig, (calibration, roc) = plt.subplots(1, 2, figsize=(3.375, 1.85), layout="constrained")
     edges = np.linspace(0, 1, 11)

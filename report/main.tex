@@ -1,5 +1,5 @@
-% Overleaf: upload this source and the two figures. Compile with pdfLaTeX.
-% Primary experiment sources: final/part1_answers.tex, Jacob d956d47, Duaa eda7a89,
+% Overleaf: upload this source and the figures/ folder. Compile with pdfLaTeX.
+% Primary experiment sources: final/part1_answers.tex, Jacob d956d47, Duaa cb1eb0e and 75dc2bc,
 % and the local Part 2 follow-up log and result tables.
 \documentclass[10pt,twocolumn,letterpaper]{article}
 % The CVPR style is written at compile time from this source.
@@ -55,7 +55,6 @@
 \RequirePackage[format=plain,labelformat=simple,labelsep=period,font=small,compatibility=false]{caption}
 \RequirePackage[font=footnotesize,skip=3pt,subrefformat=parens]{subcaption}
 
-
 \newtoggle{cvprfinal}        % Camera-ready version
 \newtoggle{cvprrebuttal}     % Rebuttal
 \newtoggle{cvprpagenumbers}  % Force page numbers (in camera ready)
@@ -76,7 +75,6 @@
 % Breaking lines for URLs in the bib
 \RequirePackage[hyphens]{url}
 \Urlmuskip=0mu plus 1mu\relax
-
 
 % ---------------------------------------------------------------
 % Inlined version of the obsolete "everyshi-2001-05-15" package.
@@ -111,7 +109,6 @@
    }
 \AtBeginDocument{\@EveryShipout@Init}
 % ---------------------------------------------------------------
-
 
 % ---------------------------------------------------------------
 % Inlined simplified version of the "eso-pic" package.
@@ -217,7 +214,6 @@
 \fi
 % ---------------------------------------------------------------
 
-
 \typeout{CVPR 8.5 x 11-Inch Proceedings Style `cvpr.sty'.}
 
 % ten point helvetica bold required for captions
@@ -244,7 +240,6 @@
 \setlength{\parindent}{1pc}
 \setlength{\oddsidemargin}{-0.1875in}
 \setlength{\evensidemargin}{-0.1875in}
-
 
 % Suppress page numbers when the appropriate option is given
 \iftoggle{cvprpagenumbers}{}{%
@@ -522,7 +517,7 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
 \title{Clinical Trial Outcome Prediction Under Temporal Shift}
-\author{Aman Kumar Aggarwal \and Jacob Hausmann \and Duaa Khalid}
+\author{Duaa Khalid \and Jacob Hausmann \and Aman Kumar Aggarwal}
 
 \begin{document}
 \maketitle
@@ -530,60 +525,91 @@
 \begin{center}
 \small CS 5785 / ECE 5414 / ORIE 5750 Applied Machine Learning\\
 Cornell Tech, Fall 2026 Final Project\\[3pt]
-\textbf{Contributions.} Aman ran pretrained HINT inference, analyzed Midterm validation errors and calibration, and ran the lexical and calibration follow-ups. Jacob developed the frozen-embedding ensemble, feature ablations, and temporal evaluation. Duaa evaluated molecular features, multi-task and interaction variants, and fine-tuned BiomedBERT.
+\textbf{Contributions.} Duaa evaluated molecular features, multi-task and interaction variants, and fine-tuned BiomedBERT. Jacob developed the frozen-embedding ensemble, feature ablations, and temporal evaluation. Aman evaluated the pretrained benchmark, analyzed Midterm validation errors and calibration, and ran the lexical and calibration follow-ups.
 \end{center}
 
 \begin{abstract}
-We predict clinical trial success from descriptions available before outcomes are known. We evaluated pretrained HINT on 1,500 trials and compared it with our Midterm text ensemble. HINT scored 0.61076 and the Midterm scored 0.594 on their respective public Kaggle leaderboards. Adding frozen PubMedBERT representations improved log loss from 0.51914 to 0.51088 on a 2011--2013 holdout, while changing little on official validation. This model scored 0.58671 on Kaggle. Blending in a fine-tuned BiomedBERT model gave the best public score, 0.58211, although its added forward-validation gain was uncertain. The Midterm error analysis revealed that 65\% of annotated efficacy failures were predicted successful.
+Predicting the outcome of a clinical trial before it begins can inform decisions about funding, staff time, and the commitments asked of participants. We compared several approaches to predicting trial success, including the pretrained Hierarchical Interaction Network (HINT) and our Midterm baseline, on 1,500 test trials initiated between 2014 and 2021. We evaluated alternative text representations, molecular features, and model combinations using the official validation set and a second evaluation that trained on trials starting through 2010 and tested on trials starting in 2011--2013. On the 2011--2013 trials, log loss fell from 0.519 to 0.511 when we added text features from pretrained PubMedBERT to our word- and phrase-based model (Model B). The final blend, with 20\% weight on fine-tuned BiomedBERT, achieved a public Kaggle log loss of 0.58211, compared with 0.58671 for Model B, 0.594 for the Midterm baseline, and 0.61076 for pretrained HINT. HINT's probabilities stayed near the lower success rates of older trials, which explains much of its gap. The results show that features from a language model trained on biomedical text can improve predictions for trials that began after those in the training set. Fine-tuning yielded a smaller gain on the 2011--2013 trials, and the evidence for that additional gain was uncertain.
 \end{abstract}
 
 \section{Introduction}
-Estimating the probability that a trial meets its primary endpoint can inform which studies merit additional review or resources. The task is binary classification at the trial-phase level. We use 8,037 labeled training rows, 1,013 labeled validation rows, and 1,500 test rows with hidden outcomes, 500 per phase. Inputs include eligibility criteria, diseases, ICD-10 codes, drug names, phase, and molecular information when available. The labeled rows span 1993--2013, whereas test trials begin in 2014--2021. Since the prevalence of success and the kinds of trials observed vary by year, we evaluate on a chronological holdout as well as the official split.
+Clinical trials require substantial funding, staff time, and commitment from participants, making it valuable to assess the risk of failure before enrollment begins. We estimate the probability that a clinical trial meets its primary endpoint using information available before its outcome. The errors also show which failures are hardest to predict and which information stays useful as trials change. Each observation describes one trial phase and includes eligibility criteria, disease and drug names, phase, and molecular structures where available. Diseases are also identified by codes from the International Classification of Diseases, Tenth Revision (ICD-10). The dataset contains 8,037 training observations, 1,013 validation observations, and 1,500 test observations, with 500 test observations per phase.
+
+The labeled trials began by 2013 and the test trials between 2014 and 2021, so a model must predict later trials than it learned from. We compare pretrained HINT with our Midterm baseline, analyze the baseline's errors on annotated failures, and use a chronological holdout to test whether improvements transfer to later trials.
 
 \section{Related work}
-HINT uses a hierarchical graph to integrate trial components with drug-property and disease-risk representations learned from auxiliary data~\cite{hint}. Our Midterm uses a sparse text representation and scikit-learn models~\cite{sklearn}. The final ensemble adds biomedical sentence representations based on PubMedBERT~\cite{pubmedbert,neuml}. We also tested small adaptations of SPOT's topic grouping, MEXA-CTP's cross-component alignment, and LIFTED's embedding-based training ideas~\cite{spot,mexa,lifted}.
+We evaluated the pretrained Hierarchical Interaction Network (HINT) as our benchmark, using checkpoints published by Fu et al.~\cite{hint,hintcode}. HINT models how a trial's drug, target disease, and eligibility criteria relate to its outcome. It encodes molecular structure and uses laboratory-trained modules for absorption, distribution, metabolism, excretion, and toxicity (ADMET). It encodes eligibility text with Bidirectional Encoder Representations from Transformers (BERT) and uses the Graph-based Attention Model (GRAM) to relate each disease code to its broader categories~\cite{gram}. A 13-node graph combines these inputs with historical disease risk and weights their connections for each trial before predicting success.
+
+We used NeuML's PubMedBERT sentence encoder to represent eligibility criteria, disease names, and drug names~\cite{neuml}. The original PubMedBERT study used approximately 14 million PubMed abstracts, totaling 3.2 billion words. The base checkpoint used by NeuML also drew on full-text articles from PubMed Central~\cite{pubmedbert,neuml,biomedbert}. NeuML adapted this model using article title--abstract pairs and similar titles so that related passages would have similar embeddings. This makes the encoder useful for recognizing similar criteria across trials that use different wording.
+
+We also fine-tuned Microsoft's BiomedBERT to predict trial success from the trial description. It is the base checkpoint from which NeuML developed its sentence encoder~\cite{neuml,biomedbert}. Its pretraining taught it to recover masked words from their context in biomedical text~\cite{pubmedbert}. That gives us a starting point for learning which phrases matter when read together. For example, the relevance of an eligibility restriction may depend on the disease being treated or the intervention being tested.
+
+\section{Methods}
+We compare pretrained HINT, our Midterm model, and three models that build on the Midterm. Model A adds a summary of pretrained PubMedBERT text embeddings to the Midterm's trees, Model B adds a neural network on the full embeddings, and the final model adds BiomedBERT fine-tuned on trial outcomes. Other additions we tested, such as drug chemistry and time trends, some inspired by SPOT, MEXA-CTP, and LIFTED~\cite{spot,mexa,lifted}, did not help (Table~\ref{tab:ablations}).
+
+\subsection{Pretrained HINT}
+HINT encodes a trial's drug, disease, and eligibility rules separately. Its main idea is to add knowledge the trial records do not contain. Before seeing any trial outcomes, the authors trained small modules on other data: five use laboratory measurements to predict how the body handles a drug and whether it is toxic, and one estimates how often past trials for the same disease succeeded. These add signals word counts cannot, since toxic drugs tend to fail and some diseases are harder to treat. A 13-node graph merges everything, learns how much each connection matters, and outputs a success probability. Our Midterm, by contrast, learns only from the words in this dataset, ignoring molecules and treating disease codes as plain tokens.
+
+We ran the released Phase I, II, and III checkpoints without retraining or recalibration. Each phase's 500 test trials went to that phase's checkpoint with their molecule strings in the Simplified Molecular Input Line Entry System (SMILES) format, ICD-10 codes, and cached BioBERT embeddings of the criteria.
+
+\subsection{Midterm model}
+The Midterm model reads each trial as a bag of words, with one model for all phases. We join a trial's criteria, disease names, drug names, and ICD-10 codes into one text, keeping negations like \emph{no} and treating phrases like \emph{5 mg} as one token. Each word and word pair gets a term frequency--inverse document frequency (TF-IDF) score, high for terms frequent in this trial but rare elsewhere.
+
+Two models read these scores, both trained to minimize log loss. A logistic regression weighs each term, plus the trial's phase label, toward success or failure. Its L2 penalty ($C=2$) keeps any term from getting an extreme weight; a weaker penalty ($C=4$) ranked later trials worse. The regression cannot learn that a term matters only alongside another, but gradient-boosted trees can, so we give them the TF-IDF scores compressed to 100 features by truncated singular value decomposition (SVD), plus phase indicators and six simple counts such as criteria length and placebo use. Each tree model uses 300 trees with small steps (learning rate 0.05) and at least 40 trials per leaf to limit overfitting, and we average five seeds to smooth out run-to-run variation. The regression is stronger on its own, so the final prediction is 70\% regression and 30\% trees~\cite{sklearn}.
+
+\paragraph{Midterm limitations.} The model only knows words seen in training, so a new drug name or term in a later trial is ignored, and every test trial is later. It also has no sense of meaning: \emph{heart attack} and \emph{myocardial infarction} are unrelated to it. The trees do not fix this because both models read the same word scores; their errors on official validation were almost identical (residual correlation 0.968).
+
+\subsection{Giving the trees a summary of the embeddings (Model A)}
+We needed a view in which related wording looks related. Following HINT's use of pretrained knowledge, we used a fixed PubMedBERT sentence encoder. It turns text into 768 numbers, and texts with similar meaning, such as \emph{high blood pressure} and \emph{hypertension}, get similar numbers even when they share no words. We encode four fields: inclusion criteria, exclusion criteria, disease names, and drug names, averaging the item embeddings within each criteria section (Figure~\ref{fig:arch-frozen}).
+
+The resulting 3,072 numbers are too many for the trees, so Model A standardizes them, compresses them with principal component analysis (PCA) into 32 features, a small block next to the trees' 100 word features, and adds these to the trees' inputs. The limit is that 32 features keep only broad patterns, and the regression, 70\% of the prediction, still sees only exact words.
+
+\subsection{A separate network on the full embeddings (Model B)}
+A multilayer perceptron (MLP) in Model B (Figure~\ref{fig:arch-frozen}) reads all 3,072 numbers, plus phase indicators, through one hidden layer of 256 units with Gaussian error linear unit (GELU) activation. With about 8,000 trials the network can easily memorize, so we use dropout (10\% of inputs, 30\% of hidden units) and stop training once loss on a held-out 10\% of training trials has not improved for six epochs. Training uses AdamW in PyTorch~\cite{pytorch} (learning rate $10^{-3}$, weight decay $10^{-3}$, batches of 128), averaged over five seeds.
+
+On the 2011--2013 trials, the MLP was about as accurate as the Midterm while using no word counts at all (Section~\ref{sec:part2-results}), which made it a useful second opinion next to Model A. Model B is 80\% Model A and 20\% MLP; shares of 30\% and 40\% helped later trials slightly more but cost more on official validation.
+
+Model B's limit is that its encoder never learned from outcomes, and it encodes each field separately, so it never reads a criterion together with the disease it applies to.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.9\textwidth]{part2_temporal_validation.png}
-\caption{Left: observed historical success fractions by start year and phase. Right: validation loss differences versus the Midterm with trial-cluster bootstrap intervals. Negative differences favor the candidate.}
-\label{fig:shift}
+\includegraphics[width=0.95\textwidth]{arch_model_B.pdf}
+\caption{Model B mixes the predictions of the word-based regression (LR), the trees with embedding features, and the embedding MLP.}
+\label{fig:arch-frozen}
 \end{figure*}
 
-\section{Methods}
-\subsection{Pretrained HINT}
-HINT encodes three inputs. A message-passing network represents molecular graphs derived from SMILES, GRAM embeds disease codes using the ICD hierarchy, and pretrained BERT represents inclusion and exclusion text. In the released inference code, the sentence vectors come from a BioBERT cache. Five pretrained drug-property modules capture absorption, distribution, metabolism, excretion and toxicity (ADMET), and a disease module incorporates historical trial risk. An interaction node combines the molecule, disease and criteria vectors. Aggregation nodes integrate risk and drug properties. A graph convolution over 13 nodes weights connections using trial-specific attention. The final node yields a logit, which is converted to a probability.
+\subsection{Reading the whole trial with fine-tuned BiomedBERT (final model)}
+For the final model, we let the language model itself learn from outcomes, and gave it the whole trial as one text so it reads each criterion alongside the disease and drug (Figure~\ref{fig:arch-ft}). A header of phase, diseases, and drugs comes first, capped at 64 tokens so it cannot crowd out the criteria. BiomedBERT reads at most 512 tokens, so criteria were cut short in 34\% of trials. A linear layer turns BiomedBERT's summary vector into a success score.
 
-We joined the supplemental SMILES file to the test table by ID and routed each trial to its Phase I, II, or III checkpoint. We used the three pretrained models without retraining and submitted one probability per test ID~\cite{hintcode}.
+Using Hugging Face Transformers~\cite{transformers}, we trained all weights to minimize log loss for three epochs, since a model this large starts memorizing a small dataset within a few passes, using AdamW (batches of 16, weight decay 0.01). The model already knows a lot from millions of biomedical articles, and large updates on about 8,000 trials can undo that knowledge and make training unstable. We therefore used a small learning rate of $2\times10^{-5}$, warmed up over the first 10\% of steps and then lowered to zero. A three-seed run took about 30 minutes on a Colab T4 GPU, so we used standard BERT fine-tuning settings~\cite{bert} rather than a search. As with the MLP, a held-out 10\% of training trials picked the best checkpoint; on those trials the raw predictions were overconfident, so we also used them to soften predictions toward 50\%. Runs varied by seed, so we averaged three.
 
-\subsection{Midterm and frozen-embedding models}
-The Midterm pools criteria, disease names, drug names, and ICD codes into one TF-IDF document per trial. The logistic regression ($C=2$) uses unigrams, bigrams and a one-hot phase/phase-detail category. HistGradientBoosting uses 100 truncated-SVD components of the same TF-IDF matrix, phase flags and six features describing criteria length, line count, drug and disease counts, placebo mention, and availability of a matched drug. We average five tree fits and blend the regression and tree logits with weights 0.7 and 0.3. The word features can miss semantic similarities across vocabulary changes, and both branches depend on the same text representation.
+This model is the only part of our system that reads a criterion together with its disease and drug, but with 110 million weights and about 8,000 trials it was noisier and less accurate than Model B alone. We therefore use it to adjust Model B: the final prediction is 80\% Model B and 20\% fine-tuned BiomedBERT, the mix that did best on the 2011--2013 trials.
 
-We encode inclusion criteria, exclusion criteria, disease names, and drug names separately with frozen PubMedBERT sentence embeddings. Criteria items are encoded separately and averaged within each section. Each field produces a 768-dimensional vector. \textbf{Model A} adds 32 principal components of the concatenated standardized embeddings to the original tree features. \textbf{Model B} combines A with an MLP trained on the standardized embeddings and phase indicators. The MLP uses a 256-unit hidden layer, GELU and dropout, five seeds, and early stopping on a trial-grouped holdout of fitting rows. The resulting logit is
-\[
-  z_B = 0.56 z_{\mathrm{LR}} + 0.24 z_{\mathrm{PCA\ trees}} + 0.20 z_{\mathrm{MLP}}.
-\]
-The text model retains exact terminology while the embedding branches add a representation that can transfer across related wording.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{arch_finetune_final.pdf}
+\caption{Fine-tuned BiomedBERT and the final model. The submitted prediction mixes Model B (80\%) and fine-tuned BiomedBERT (20\%).}
+\label{fig:arch-ft}
+\end{figure*}
 
-\subsection{Fine-tuned and calibrated candidates}
-We fine-tuned BiomedBERT end to end on trial outcomes using phase detail, disease and drug names, and the eligibility text, with a 512-token input limit, three epochs at a learning rate of $2\times10^{-5}$, and three random seeds. The best checkpoint and temperature were selected on a grouped 10\% split of fitting rows. We compared the standalone model and blends with B. The strongest public entry uses 80\% B and 20\% fine-tuned model in logit space. The 20\% weight was chosen on the chronological holdout before submission.
+\subsection{Evaluation and model selection}
+Our main concern was time. Every labeled trial began by 2013, every test trial in 2014 or later, and success rates rose over the years. In Phase III, they climbed from about 30\% for trials starting by 2000 to 90\% for 2012--2013 (Figure~\ref{fig:shift}, left). So we checked every model on two splits. Official validation fits on the 8,037 training trials and scores the 1,013 validation trials from the same years. Forward validation, which we weighted more, mimics the test: it fits on the 6,885 trials that began by 2010 and scores the 1,285 trials from 2011--2013.
 
-A separate follow-up uses $C=4$ for the lexical regression and divides the original MLP weight equally between the MLP and a logistic regression on individually L2-normalized embedding fields. It then applies a logit slope and intercept fitted to out-of-period predictions from 2008--2010.
+We judged models mainly by log loss, the Kaggle metric, which punishes confident mistakes, and also report ROC-AUC, which measures ranking. For 95\% confidence intervals (CIs), we used 2,000 bootstrap resamples of whole trials, since one trial can fill several rows.
 
-\subsection{Evaluation}
-The official evaluation fits on the 8,037 training rows and scores all 1,013 validation rows. The forward evaluation fits on 6,885 training rows starting through 2010 and scores 1,285 labeled rows from 2011--2013 across the training and validation files. Trial IDs are disjoint between each fit and evaluation. The Midterm and final-project Kaggle fits use the combined labeled data. We use log loss for probabilistic accuracy and ROC-AUC for ranking. Paired differences use 2,000 bootstrap resamples clustered by trial ID. Comparisons within individual ablations use matched fits. Small differences in the reference metrics across runs reflect refitting.
+No trial appeared in both fitting and evaluation rows, and validation labels and test statistics were never used for fitting. HINT is compared only on Kaggle, since the validation set comes from its own benchmark. For submission, we refit each Part 2 model on all 9,050 labeled trials.
 
 \begin{table*}[t]
 \centering\small
-\caption{Main model results. A dagger marks the matched fine-tuning refit and a double dagger the matched calibration refit. Kaggle scores are reported public log losses on the respective competitions. Dashes indicate unavailable scores.}
+\caption{Main results. Rows marked $\dagger$ and $\ddagger$ come from fresh refits of Model B, so each comparison within a group uses matching runs. Kaggle scores are public log losses; dashes mean no submission.}
 \label{tab:main}
 \begin{tabular}{llrrrr}
 \toprule
 Run & Model & Official loss & Forward loss & Forward AUC & Kaggle loss \\
 \midrule
 Part 1 & Pretrained HINT & -- & -- & -- & 0.61076 \\
-Original & Midterm & 0.55164 & 0.51914 & 0.7796 & 0.594 \\
-Frozen & A: embedding PCA in trees & 0.55101 & 0.51518 & 0.7852 & 0.59208 \\
+Baseline & Midterm & 0.55164 & 0.51914 & 0.7796 & 0.594 \\
+Embeddings & A: embedding summary in trees & \textbf{0.55101} & 0.51518 & 0.7852 & 0.59208 \\
  & B: A + embedding MLP at 20\% & 0.55435 & 0.51088 & 0.7937 & 0.58671 \\
 \midrule
 Fine-tuning & B refit$^\dagger$ & 0.55289 & 0.51158 & 0.7929 & 0.58671 \\
@@ -591,17 +617,16 @@ Fine-tuning & B refit$^\dagger$ & 0.55289 & 0.51158 & 0.7929 & 0.58671 \\
  & B + fine-tuned BiomedBERT at 20\%$^\dagger$ & 0.55507 & 0.51054 & 0.7970 & \textbf{0.58211} \\
 \midrule
 Calibration & B refit$^\ddagger$ & 0.55313 & 0.51186 & 0.7921 & -- \\
- & B with logit calibration$^\ddagger$ & 0.55073 & \textbf{0.50532} & 0.7921 & -- \\
- & Calibrated $C=4$ and normalized-embedding hybrid$^\ddagger$ & \textbf{0.54911} & 0.50680 & 0.7897 & -- \\
+ & B, rescaled$^\ddagger$ & 0.55073 & \textbf{0.50532} & 0.7921 & -- \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 \section{Results}
-\subsection{Part 1: HINT and Midterm diagnostics}
-The Midterm led pretrained HINT by 0.01676 in reported public log loss. The test predictions differed most in Phase I. HINT averaged 0.49 in Phase I versus 0.59 for the Midterm, with a Spearman correlation of 0.44. Phase III means were both about 0.71, with a Spearman correlation of 0.68. These comparisons use predictions only since the test labels are hidden.
+\subsection{Part 1: HINT comparison and baseline error analysis}
+On Kaggle, the Midterm (0.594) beat pretrained HINT (0.61076). Their average predictions matched in Phase III (about 0.71 for both) but differed most in Phase I, where HINT averaged 0.49 and the Midterm 0.59. HINT's low Phase I predictions fit the time shift we discuss in Section~\ref{sec:discussion}.
 
-We joined outcome validation predictions to the five stopping-reason annotations using the trial-phase ID. All 198 annotated rows failed, and 19 carry multiple reasons. Table~\ref{tab:reason} counts any trial with $p\geq 0.5$ as predicted successful. Efficacy had the highest miss rate (65.0\%), above the 40.6\% expected from its phase mix. The Other category was also difficult (50.0\%). Small groups such as Funding have substantial sampling uncertainty.
+To see where the Midterm fails, we looked at validation trials with a known stopping reason (Table~\ref{tab:reason}). All 198 of them failed, and the model wrongly predicted success for 63, about a third. For trials stopped because the drug did not work (efficacy), the share was much higher: 13 of 20, or 65\%. Part of this is phase, since efficacy failures are more often Phase III trials, which the model tends to call successes. But phase alone would predict about 41\%, so these failures are hard in their own right. The model sees only the trial's design: its criteria, diseases, and drugs. Whether a drug works is learned only by running the trial, so that text says little about it. Trials stopped for recruitment, safety, or funding were missed less often, 22 to 26\% of the time. Their text may hint at the problem; for example, very narrow eligibility can make enrollment hard. Other, a mix of sponsor and business reasons, was missed 50\% of the time. Funding, efficacy, and safety have only 9 to 21 trials each, so these rates are rough.
 
 \begin{table}[t]
 \centering\small
@@ -622,73 +647,103 @@ Any recorded reason & 198 & 63 & 31.8\% \\
 \end{tabular}
 \end{table}
 
-We also measured phase-macro ROC-AUC to give each phase equal weight and focus on ranking within phases. It was 0.775, compared with pooled ROC-AUC of 0.787. Phase III had the lowest log loss (0.502) and highest AUC (0.814), yet the worst failure F1 (0.55) and a failure miss rate of 58\% at the 0.5 threshold. Balanced accuracy rounded to 0.68 in all three phases. The pooled Brier score was 0.188 and expected calibration error was 0.034. Ranking, calibration, and the ability to flag failures at a fixed threshold expose different properties of the same predictions (Fig.~\ref{fig:cal}).
+Log loss mixes two things. One is how well a model ranks successes above failures. The other is whether its probabilities are well scaled. We added measures that separate them. Pooled ROC-AUC partly rewards just knowing that Phase III succeeds more often. To remove this, we computed ROC-AUC within each phase (Figure~\ref{fig:cal}, right) and averaged the three. The result was 0.775, below the pooled 0.787, so ranking within a phase is weaker than it first looks. Phase III looked best on log loss and ROC-AUC, yet the model called most Phase III failures successes. Phase III looks good mainly because two thirds of its trials succeed, so predicting success is usually right. Balanced accuracy weighs successes and failures equally, and by that measure the three phases were about the same. The probabilities were well scaled. The reliability curve in Figure~\ref{fig:cal} stays close to the diagonal: trials given about 75\% succeeded about 75\% of the time. So most of the remaining loss comes from weak ranking.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{part1_report_calibration_roc.pdf}
-\caption{Midterm calibration and ROC curves on official validation. Reliability bins with fewer than five rows are omitted. ROC legends show AUC.}
+\caption{Midterm reliability and ROC curves on official validation. We omit reliability bins with fewer than five rows. The ROC legends give AUC.}
 \label{fig:cal}
 \end{figure}
 
-As an additional check, we evaluated the old Midterm stopping-reason classifier on 171 distinct annotated trials after excluding those trials from its fitting and self-training pools. It reached 0.858 sample-wise F1 and 0.768 macro F1. Other had the lowest per-reason F1 (0.53). Five trials overlap with the earlier validation split used to tune that classifier.
+\begin{figure*}[t]
+\centering
+\begin{minipage}[b]{0.62\textwidth}
+\centering
+\includegraphics[width=\linewidth]{part2_temporal_validation.png}
+\caption{Success rates by start year and phase (left), and log-loss change of Models A and B against the Midterm with 95\% bootstrap intervals (right). Negative is better.}
+\label{fig:shift}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.35\textwidth}
+\centering
+\includegraphics[width=\linewidth]{part2_blend_weights.pdf}
+\caption{Log-loss change as the MLP share in Model B (left) and the fine-tuned share (right) grow. Dotted lines mark our 20\% choices.}
+\label{fig:weights}
+\end{minipage}
+\end{figure*}
 
 \begin{table*}[t]
 \centering\small
-\caption{Part 2 ablations across team experiments. Differences are changes in log loss relative to the matched reference in that row.}
+\caption{Other ideas we tested on top of the Midterm or Model B, why we tried each, and what we found.}
 \label{tab:ablations}
-\begin{tabularx}{\textwidth}{@{}p{0.27\textwidth}p{0.11\textwidth}Y@{}}
+\begin{tabularx}{\textwidth}{@{}p{0.24\textwidth}p{0.25\textwidth}Y@{}}
 \toprule
-Change & Reference & Observed result \\
+Idea & Why we tried it & What happened \\
 \midrule
-ICD hierarchy prefixes and drug target/action/pathway blocks & Midterm & Full weights worsened both splits. Small block weights recovered most of the loss. A lexical $C=4$ retune accounted for most of the improvement in the lighter sweep. \\
-Grouped out-of-fold disease and drug success rates & Midterm & Trees and blend failed to gain. Some variants improved calibration while reducing ranking accuracy. \\
-Start year, trend correction and recency weights & Midterm & Uncorrected mean backtest loss 0.5505, extrapolated phase trend 0.5813, recency weighting 0.5494. \\
-Frozen embeddings in linear, tree and MLP models & Midterm & Direct concatenation with word features was sensitive to scaling. PCA in trees and an MLP branch improved forward performance (Table~\ref{tab:main}). \\
-Richer MLP encoders and phase heads & B & The best standalone design reached about 0.584 official, but richer branches did not improve the forward blend. \\
-RDKit counts, physicochemical and ADMET rules, fingerprints & Midterm / B & Fingerprints improved the Midterm forward loss by 0.0020 ($[-0.0036,-0.0004]$). Rules gave little gain. Adding fingerprints to B changed forward loss by $+0.0005$. \\
-Multi-task MLP with stopping reasons & B & Best forward change $-0.0009$ ($[-0.0021,+0.0003]$), with worse official loss. \\
-SPOT topics, MEXA-CTP similarities, LIFTED-style auxiliary heads and noise & B & Forward changes of $+0.0002$, $+0.0004$ and $+0.0007$, respectively. Their combination also worsened loss. \\
-Learned blend weights & B & Weights learned on one split did not consistently transfer. A constrained stack fitted on older holdouts gave 0.54990 official and 0.50806 forward, close to the fixed follow-up. \\
-Field-specific TF-IDF, character n-grams and phase interactions & B & Several lexical variants reduced point estimates relative to B. Phase interactions gave no forward advantage over a shared $C=4$ branch. \\
-Normalized linear and approximate RBF embedding models, CatBoost & B & Half-replacing the MLP with a normalized linear model helped forward loss. RBF features gave smaller gains, and added CatBoost trees worsened both splits. \\
+Disease-code hierarchy and drug targets and pathways as extra words & Group related diseases and drugs, as HINT does & Worse on both splits. The text already holds the exact codes and drug names, so the extra columns mostly added noise. \\
+Past success rates for each disease and drug & HINT's disease-risk module uses this signal & No gain. The text already carries it, and the rates added noise. \\
+Start year, trend correction, or extra weight on recent trials & Success rates rise over time & Extending the trend made loss much worse (0.551 to 0.581 on average over three backtests). The Midterm already follows the trend through newer wording, so an explicit trend counted it twice. \\
+Drug chemistry from molecules: properties, toxicity rules, fingerprints & HINT's main extra input & Rules did nothing. Fingerprints helped the Midterm slightly but not Model B, whose drug-name embedding already identifies the drugs. \\
+Predicting stopping reasons as a second task & Teach the network why trials fail & No clear gain. Only about 1,500 trials have a recorded reason. \\
+Topic groups, field-to-field similarity, noise training & Ideas from SPOT, MEXA-CTP, and LIFTED & No change. Each made loss slightly worse. \\
+Richer MLPs with one encoder per field and per-phase outputs & Closer to HINT's per-part design & Better alone on official validation, but no better inside the blend on later trials. \\
+Other models on the embeddings: normalized linear, kernel, CatBoost & Alternatives to the MLP & The normalized linear model helped later trials most but was not submitted. CatBoost hurt both splits. \\
+Learned blend weights & Replace hand-set shares & Weights learned on one period did not transfer reliably to another. \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
-\subsection{Part 2: Ensemble performance}
-Adding the embedding PCA features to the trees reduced forward log loss from 0.51914 to 0.51518, and adding the MLP improved it to 0.51088. B's forward improvement over the Midterm was 0.00825 (95\% CI for the loss difference $[-0.01243,-0.00415]$), while the official difference was $+0.00270$ (CI $[-0.00268,+0.00833]$). Forward AUC increased from 0.780 to 0.794. The loss gain appeared in every phase, with the largest gain in Phase I ($-0.0159$). B also improved in both the lowest and highest quartiles of maximum eligibility-text similarity to training, so the gain was present across different levels of lexical overlap.
+\subsection{Part 2: Performance under temporal shift}\label{sec:part2-results}
+Models A and B both beat the Midterm on the later 2011--2013 trials. Forward log loss fell from 0.519 for the Midterm to 0.515 for Model A and 0.511 for Model B (Table~\ref{tab:main}). In Figure~\ref{fig:shift} (right), both forward 95\% confidence intervals sit below zero, so the gains are unlikely to be luck. Model B also ranked later trials better (ROC-AUC 0.780 to 0.794), so the embeddings did more than shift probability levels.
 
+If the gain came only from new words, it would appear mainly in trials whose criteria look unlike the training data. Instead, it appeared both in the least similar quarter of trials and in the most similar quarter. This suggests the embeddings add meaning even when the wording is familiar.
 
+On official validation, both intervals cross zero, and Model B was slightly worse than the Midterm. The MLP explains this split. Alone, it was far worse than the Midterm on official validation (0.598 against 0.552). On later trials it nearly matched the Midterm (0.520 against 0.519). Exact words work well when evaluation trials come from the same years as training. Meaning appears to carry better across years. Since the test trials are later still, we chose models on the forward split. Figure~\ref{fig:weights} (left) shows the trade-off. Each larger MLP share helped later trials a little more but cost more on official validation, so we kept it at 20\%.
 
+We also tried nine other ideas, several borrowed from HINT (Table~\ref{tab:ablations}). None made it into the final model. Several failed for the same reason: the trial text already carried their signal. Molecular fingerprints are a telling case. They helped the Midterm a little on later trials but gave Model B almost nothing. Model B's drug-name embedding likely already tells it which drugs a trial uses~\cite{rdkit}.
 
+\subsection{Final model selection}
+Fine-tuned BiomedBERT alone was worse than Model B on both splits. Adding it to Model B still lowered loss on later trials up to a 30\% share, and 20\% did best (Figure~\ref{fig:weights}, right). The gain was small and within noise, but we still chose this blend. The forward split is our closest stand-in for the test years, and the blend beat Model B there. It also adds the only model that reads each criterion with its disease and drug. With a 20\% share, the downside was small: official log loss rose only 0.002. On Kaggle, the final blend scored 0.58211, against 0.58671 for Model B, 0.594 for the Midterm, and 0.61076 for HINT (Table~\ref{tab:main}). Our models ranked in the same order as on the forward split, which supports choosing on it.
 
-Fine-tuning alone was worse than B on both splits and varied across seeds (forward loss 0.525--0.543). Blending it at 20\% gave a forward improvement of 0.00104 versus the matched B refit (95\% CI $[-0.0038,+0.0016]$) and slightly worsened official log loss. On the public leaderboard, the same blend scored 0.58211, a 0.00460 improvement over B, 0.01189 over the Midterm, and 0.02865 over HINT. We report the fine-tuned blend as our best public entry and B as our validation-supported reference.
+\subsection{Calibration sensitivity}
+Because later trials succeed more often, we also tried rescaling Model B's probabilities with held-out predictions for 2008--2010. This gave the lowest forward loss of any model (0.505) without changing the ranking. But a rescaling fit on 2008--2009 slightly hurt 2010, so the gain may not carry into the test years, and we did not submit it.
 
-\subsection{Ablations and follow-up}
-Table~\ref{tab:ablations} summarizes the tested changes. The frozen MLP by itself produced 0.52022 on the forward holdout. Blending it with A produced a larger gain than applying embeddings directly to the lexical regression, where scaling was sensitive. Testing separate field encoders, phase-specific heads, and lexical SVD inputs made some MLPs stronger on official validation, but did not improve B on the forward split. Weighting the MLP more heavily improved forward point estimates but incurred a larger official penalty. We retained 20\% for B.
+\section{Discussion}\label{sec:discussion}
+We compared pretrained HINT, our Midterm model, and three models built on it, choosing among them by how they did on later trials. The final blend scored best, and two lessons explain why. Our final model beat HINT mainly because it was better matched to later trials, not because it was more complex. Success rates in the labeled data rose sharply with start year (Figure~\ref{fig:shift}, left). HINT was trained on trials before 2014 and not recalibrated, so its probabilities stayed at older levels. Its Phase I test predictions averaged 0.49, below even the Phase I success rate in our training data (0.57). Log loss punishes low predictions for trials that succeed, so this gap costs HINT on every Phase I success. Our final model, chosen on later trials, averaged 0.58. HINT's richer inputs could not make up the difference. Molecules were available for only 39\% of test trials, and molecular fingerprints did not improve Model B (Table~\ref{tab:ablations}). On this task, adapting to time mattered more than adding knowledge.
 
+Our gains over the Midterm came from reading meaning, which holds up across years better than exact words. The embedding MLP shows this clearly. It was far worse than the Midterm on trials from the training years but nearly matched it on later trials. Model B's gains also held for wording both familiar and unfamiliar to the training data. Fine-tuning pushed this further, with a small added gain.
 
+The same time shift also limits these conclusions. The data include only trials completed before 2014, so recent labeled trials may be the ones that finished quickly, which could inflate their success rates. Our forward split shares this bias, so it may overstate how much later trials differ. The 512-token limit also cut criteria in 34\% of trials. Testing on later trials with complete outcomes would show how much the bias matters.
 
-The uncalibrated lexical and normalized-embedding hybrid improved four matched evaluations, including two earlier forward holdouts. Applying calibration brought it to 0.54911 official and 0.50680 forward, with loss differences versus B of $-0.00402$ and $-0.00506$. The latter had a 95\% interval of $[-0.00910,-0.00092]$. Calibrating B alone gave the best recent forward loss (0.50532) while preserving its ranking. A replay that fitted calibration on 2008--2009 and evaluated on 2010 slightly worsened each model relative to its uncalibrated version. These calibration candidates have no reported Kaggle scores.
+\paragraph{Code and written answers.}
+Full answers to every assignment question are in \texttt{final/}: Part 1 Q1--Q4 in \href{https://github.com/AmanKAggarwal/aml-final/blob/main/final/2_part1_analysis.ipynb}{notebook 2} and the Part 2 questions in Section 9 of \href{https://github.com/AmanKAggarwal/aml-final/blob/main/final/3_part2_final_model.ipynb}{notebook 3}. The other notebooks cover \href{https://github.com/AmanKAggarwal/aml-final/blob/main/final/1_part1_hint_inference_colab.ipynb}{HINT inference (1)}, \href{https://github.com/AmanKAggarwal/aml-final/blob/main/final/4_part2_report_figure.ipynb}{temporal diagnostics and Figure~\ref{fig:shift} (4)}, and \href{https://github.com/AmanKAggarwal/aml-final/blob/main/final/5_part2_finetune_colab.ipynb}{BiomedBERT fine-tuning (5)} (run via its script in \texttt{experiments/finetune/}). 
 
-\section{Discussion}
-The clearest validation gain came from adding a biomedical representation to the Midterm's sparse word features. The two branches encode different aspects of the input, and the MLP improved the blend despite weaker standalone official performance. Main effects also persisted across different levels of text overlap. RDKit molecular fingerprints~\cite{rdkit} were useful on some trials with structures, including three efficacy misses corrected on the forward split. Only 39\% of test rows had a structure in the Part 2 feature column, and fingerprints added little to B. The small sample of reason labels and truncation of long criteria are possible limits on the multi-task and fine-tuning variants.
-
-Our final blends train their outcome models on task data and were evaluated under temporal shift. Pretrained HINT used fixed historical checkpoints, and its lower Phase I probabilities are consistent with a calibration difference. Calibration, ranking, and input coverage are possible explanations for the score gap. Distinguishing them would require the individual test outcomes. The higher observed success rates in recent historical cohorts (Fig.~\ref{fig:shift}) may partly reflect the benchmark's completion-date cutoff, which favors quickly completed trials near the boundary. The public scores from different competitions may also reflect different scoring subsets. A future external evaluation could test whether the gains persist on a separately labeled later cohort and under trial-phase-specific decision thresholds.
-
-\paragraph{Reproducibility.}
-The source package includes the Part 1 inference and evaluation notebooks, Jacob's frozen-embedding experiments, and Duaa's chemistry, multi-task and fine-tuning experiments. The Part 2 follow-up scripts produce the lexical, stacking and calibration tables. Figure~\ref{fig:cal} uses the Part 1 validation predictions and Fig.~\ref{fig:shift} from the Part 2 diagnostics notebook.
-
-\clearpage
-\begin{thebibliography}{9}
+\raggedbottom
+\begin{thebibliography}{11}
 \small
+\interlinepenalty=10000
 \bibitem{hint}
 T. Fu, K. Huang, C. Xiao, L. M. Glass, and J. Sun.
 \href{https://doi.org/10.1016/j.patter.2022.100445}{HINT: Hierarchical interaction network for clinical-trial-outcome predictions}.
 \emph{Patterns}, 3(4):100445, 2022.
 \bibitem{hintcode}
 T. Fu et al. \href{https://github.com/futianfan/clinical-trial-outcome-prediction}{HINT official implementation and pretrained checkpoints}. GitHub repository.
+\bibitem{gram}
+E. Choi, M. T. Bahadori, L. Song, W. F. Stewart, and J. Sun.
+\href{https://doi.org/10.1145/3097983.3098126}{GRAM: Graph-based attention model for healthcare representation learning}.
+\emph{KDD}, 2017.
+\bibitem{pytorch}
+A. Paszke et al.
+\href{https://arxiv.org/abs/1912.01703}{PyTorch: An imperative style, high-performance deep learning library}.
+\emph{NeurIPS}, 2019.
+\bibitem{transformers}
+T. Wolf et al.
+\href{https://aclanthology.org/2020.emnlp-demos.6/}{Transformers: State-of-the-art natural language processing}.
+\emph{EMNLP: System Demonstrations}, 2020.
+\bibitem{bert}
+J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova.
+\href{https://aclanthology.org/N19-1423/}{BERT: Pre-training of deep bidirectional transformers for language understanding}.
+\emph{NAACL}, 2019.
 \bibitem{sklearn}
 F. Pedregosa et al.
 \href{https://jmlr.org/papers/v12/pedregosa11a.html}{Scikit-learn: Machine learning in Python}.
@@ -697,6 +752,8 @@ F. Pedregosa et al.
 Y. Gu et al.
 \href{https://doi.org/10.1145/3458754}{Domain-specific language model pretraining for biomedical natural language processing}.
 \emph{ACM Trans. Comput. Healthcare}, 3(1), 2021.
+\bibitem{biomedbert}
+Microsoft Research. \href{https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext}{BiomedBERT (abstracts and full text)}. Hugging Face model card.
 \bibitem{neuml}
 NeuML. \href{https://huggingface.co/NeuML/pubmedbert-base-embeddings}{PubMedBERT sentence embeddings}. Hugging Face model card.
 \bibitem{spot}

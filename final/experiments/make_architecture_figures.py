@@ -98,7 +98,7 @@ box(ax, 23.5, 2.5, 23, 5.5, "Phase one-hot + counts", "criteria length, lines, #
 # Base models
 box(ax, 52.5, 26.5, 22, 7, "Logistic regression", "C = 2; TF-IDF + phase one-hot", fc=C["lr"])
 box(ax, 52.5, 14.5, 22, 9.5, "", fc=C["tree"])
-ax.text(63.5, 22.3, "Boosted trees (A)", ha="center", va="center", fontsize=9, weight="bold")
+ax.text(63.5, 22.3, "Embedding-augmented trees", ha="center", va="center", fontsize=9, weight="bold")
 ax.text(63.5, 20.3, "HistGradientBoosting, 5 seeds", ha="center", fontsize=8)
 ax.text(63.5, 18.6, "SVD-100(TF-IDF) + counts + phase", ha="center", fontsize=8)
 ax.text(63.5, 16.6, "+ PCA-32(embeddings)", ha="center", fontsize=8, weight="bold", color="#0F6E56")
