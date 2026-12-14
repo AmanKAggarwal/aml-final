@@ -28,9 +28,9 @@ Download the competition CSVs from the Kaggle Data tabs linked in the [assignmen
 - **Part 1 HINT inference.** Open [the inference notebook](final/part1_hint_inference.ipynb) in Colab and follow its instructions for the three checkpoints and test inputs.
 - **Part 1 validation.** Run [the analysis notebook](final/part1_complete.ipynb) with `final/` as its working directory. From the repo root, run `python final/part1_report_figure.py` to generate the report figure. The notebook includes the saved Midterm Kaggle and stopping-reason predictions. To refit the optional Midterm stopping-reason model, put the original Midterm `part1_{train,val,test}.csv` files in `data/midterm_part1/`.
 - **Part 2 Model B.** From the repo root, run `python final/part2_final.py --output-dir /tmp/aml-part2-refit` to refit, evaluate, and export Model B. [The diagnostics notebook](final/part2_final_model.ipynb) reproduces the temporal-validation figure from the saved evaluation outputs.
-- **Part 2 final blend.** From the repo root, run `python final/duaa/finetune/eval_finetune.py --output-dir /tmp/aml-part2-blend` to rebuild the submitted predictions from the saved Model B and three BiomedBERT test runs. The [fine-tuning notebook](final/duaa/finetune/part2_finetune_pubmedbert.ipynb) recreates the seed predictions in Colab. To use new outputs, pass `--base-submission` and `--prediction-dir`.
+- **Part 2 final blend.** From the repo root, run `python final/experiments/finetune/eval_finetune.py --output-dir /tmp/aml-part2-blend` to rebuild the submitted predictions from the saved Model B and three BiomedBERT test runs. The [fine-tuning notebook](final/experiments/finetune/part2_finetune_pubmedbert.ipynb) recreates the seed predictions in Colab. To use new outputs, pass `--base-submission` and `--prediction-dir`.
 
-[Jacob’s experiment notes](README_Hausmann_2026-12-13.md), [Duaa’s experiment guide](final/duaa/README.md), and the [Part 2 follow-up log](final/part2_experiment_log.md) detail the other experiments and their results.
+[Jacob’s experiment notes](README_Hausmann_2026-12-13.md), [Part 2 experiment guide](final/experiments/README.md), and the [Part 2 follow-up log](final/part2_experiment_log.md) detail the other experiments and their results.
 
 ## Build the report
 
