@@ -21,3 +21,9 @@ Findings
 - In the blend it adds at most -0.001 on future trials (not significant) and hurts the official split.
 - Correlation with B on logits 0.81-0.88: not much new information.
 - Conclusion: keep B. `submission_B_plus_finetuned_0.2.csv` exists only as an optional Kaggle check.
+
+## Kaggle public leaderboard (2026-12-14)
+- B alone (`part2_emb_trees_mlp02.csv`): 0.58671
+- **B + fine-tuned 0.2** (`submission_B_plus_finetuned_0.2.csv`): **0.58211**
+- `submission_B_plus_finetuned_0.1.csv` and `_0.3.csv` were made as checks of the weight; 0.2 was chosen
+  on the time-shifted split before seeing Kaggle, so it stays the pick.
