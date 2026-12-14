@@ -1,4 +1,4 @@
-"""Colab script version of part2_finetune_pubmedbert.ipynb. In Colab: upload outcome_{train,val,test}.csv and this
+"""Colab script version of final/5_part2_finetune_colab.ipynb. In Colab: upload outcome_{train,val,test}.csv and this
 file to /content, mount Drive (outputs are saved there so a disconnect loses nothing), then: %run part2_finetune_colab.py"""
 # ---- settings ----
 SMOKE = False                      # True = tiny CPU test (local check only)

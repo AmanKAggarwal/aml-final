@@ -39,7 +39,7 @@ HINT brings in biomedical prior knowledge (molecule structure, drug properties, 
 
 ## Q2. Pretrained HINT on the test set vs. our Midterm Part 2 submission
 
-We ran the three pretrained checkpoints in Colab without retraining (`part1_hint_inference.ipynb`). To convert the data we merged `hint_smiles.csv` on `ID`, split the rows by `phase`, renamed `ID` to `nctid`, `phase_detail` to `phase` and `diseases_cleaned` to `diseases`, and passed each phase's 500 rows to that phase's checkpoint. The output is `submissions/hint_part1_submission.csv` (1,500 probabilities in the Midterm test ID order).
+We ran the three pretrained checkpoints in Colab without retraining (`1_part1_hint_inference_colab.ipynb`). To convert the data we merged `hint_smiles.csv` on `ID`, split the rows by `phase`, renamed `ID` to `nctid`, `phase_detail` to `phase` and `diseases_cleaned` to `diseases`, and passed each phase's 500 rows to that phase's checkpoint. The output is `submissions/hint_part1_submission.csv` (1,500 probabilities in the Midterm test ID order).
 
 ### Kaggle log loss
 | Model | Kaggle log loss |
@@ -86,7 +86,7 @@ for ph, g in [("All", d)] + list(d.groupby("phase")):
 
 ## Q3. Midterm model errors on the annotated validation samples
 
-We refit our Midterm Part 2 model (`midterm_model.py`, the blend described in Q1) on `outcome_train.csv` only and predicted `outcome_val.csv`. The validation labels were removed before predicting, and no validation trial appears in the training file under any phase. A trial counts as predicted successful when its probability is at least 0.5. Predictions were matched to `stopping_reason_val.csv` by `ID`. Code: the Q3 section of `part1_complete.ipynb`.
+We refit our Midterm Part 2 model (`midterm_model.py`, the blend described in Q1) on `outcome_train.csv` only and predicted `outcome_val.csv`. The validation labels were removed before predicting, and no validation trial appears in the training file under any phase. A trial counts as predicted successful when its probability is at least 0.5. Predictions were matched to `stopping_reason_val.csv` by `ID`. Code: the Q3 section of `2_part1_analysis.ipynb`.
 
 ### Overall validation results
 | Phase | n | Right | Wrong | Accuracy | Failed, predicted success | Succeeded, predicted failure | Log loss | ROC-AUC |
@@ -150,7 +150,7 @@ Safety and Recruitment are almost always right. Most errors are in Other. We fir
 - **What counts as Other drifts over time.** Most Other validation trials started after 2005, while only 20% of the labeled training trials did, and the model separates post-2005 Other trials much worse.
 - **More labels help only a little**, which points to the label itself being hard to learn rather than to a lack of data.
 
-Code: the Q3 section of `part1_complete.ipynb`.
+Code: the Q3 section of `2_part1_analysis.ipynb`.
 
 The model's settings (C = 0.1, confidence threshold 0.7) were tuned on the Midterm validation set, which shares 5 trials with this one, so the effect on these results is negligible.
 
@@ -184,4 +184,4 @@ Log loss mixes two things: how well the model **ranks** successes above failures
 
 **Takeaway.** Log loss alone would call Phase III our strongest phase. Macro ROC-AUC and the per-class F1 scores show that Phase III is just the easiest phase to score on, that the model is equally balanced (about 0.68) in every phase, and that catching failures, especially late-phase ones, is where Part 2 should improve.
 
-Code: the Q4 section of `part1_complete.ipynb`.
+Code: the Q4 section of `2_part1_analysis.ipynb`.

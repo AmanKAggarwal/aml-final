@@ -1,6 +1,6 @@
 # Fine-tuned BiomedBERT (Colab T4, 2026-12-14)
 
-Notebook `part2_finetune_pubmedbert.ipynb` (script version `part2_finetune_colab.py`): end-to-end fine-tuning of
+Notebook `5_part2_finetune_colab.ipynb (in final/)` (script version `part2_finetune_colab.py`): end-to-end fine-tuning of
 `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`, 512 tokens (header + inclusion + exclusion),
 3 epochs, lr 2e-5, best checkpoint and temperature from a 10% grouped holdout of the fitting rows.
 3 seeds per run, about 10 min each on a T4. Outputs: `finetune_out/`. Scoring: `eval_finetune.py` ->
