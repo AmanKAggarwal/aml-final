@@ -6,7 +6,7 @@ Start with **`TEAM_SUMMARY.md`**: a plain-language summary of the midterm model,
 |---|---|---|
 | `admet/` | RDKit drug chemistry: physchem, rule-based ADMET, Morgan fingerprints (+ stopping-reason error comparison) | rules: none; fingerprints help Midterm (-0.002) but not B |
 | `multitask/` | multi-task MLP with stopping reasons; fingerprints on B; SPOT-style topics; MEXA-style part similarities; LIFTED-style MLP; learned blend weights | none significant |
-| `finetune/` | end-to-end BiomedBERT fine-tuning on a Colab T4 (3 seeds x forward/official/test), scoring and blending | worse alone, ~0 in blend |
+| `finetune/` | end-to-end BiomedBERT fine-tuning on a Colab T4 (3 seeds x forward/official/test), scoring and blending | worse alone; a 20% share in the blend lowered forward loss slightly and is the final submission (0.58211) |
 
 Each folder has a `RESULTS.md` with tables. Validation labels are never used for fitting (asserted in the scripts).
 

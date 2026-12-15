@@ -46,18 +46,18 @@ confidently wrong is punished hard.
 |---|---|---|
 | **Drug chemistry / ADMET** | Compute drug properties from the molecule (size, solubility, toxicity alerts), like HINT does | ❌ Rules did nothing. Molecule "fingerprints" helped the **midterm** model a little (-0.002), but **nothing on top of B** (B already knows the drugs from the drug embedding) |
 | **Multi-task (stopping reasons)** | Teach the network to also guess *why* a trial failed (safety, money, efficacy...) | ❌ -0.0009, not significant. Only 1,503 trials have a reason; too little extra info |
-| **Fine-tuning BiomedBERT** (Colab GPU, 3 seeds) | Retrain the whole language model on our trials instead of freezing it | ❌ Worse on its own (0.529 vs 0.512), unstable between runs, ~0 gain when mixed in. 110M parameters vs ~7k trials = memorizes instead of learning; also had to cut long criteria at 512 tokens |
+| **Fine-tuning BiomedBERT** (Colab GPU, 3 seeds) | Retrain the whole language model on our trials instead of freezing it | ✅ in the blend only. Worse on its own (0.529 vs 0.512) and unstable between runs, but a 20% share lowered time-shifted loss slightly (not significant) and Kaggle from 0.5867 to 0.5821. 110M parameters vs ~7k trials = memorizes instead of learning; also had to cut long criteria at 512 tokens |
 | **Topic groups** (from the SPOT paper) | Cluster similar trials; tell the model how each group usually does | ❌ +0.0002 (no change) |
 | **Part-to-part similarity** (MEXA-CTP paper) | How similar is the drug text to the disease text, etc. | ❌ +0.0004 (no change) |
 | **Noise training + per-part helpers** (LIFTED paper) | Make the network robust by adding noise; give each part its own mini-predictor | ❌ +0.0007 (slightly worse) |
 | **Learned mixing weights** | Let the data choose the 70/30/20 percentages | ❌ Weights learned on one check made the other check worse; the hand-picked weights are more robust |
 
-**Bottom line: B is our final model.** Eight different ideas, three of them taken from recent research
-papers, couldn't beat it. That itself is a finding: **almost all the useful signal is in the trial
+**Bottom line:** the final submission is **80% B + 20% fine-tuned BiomedBERT** (Kaggle 0.58211). None of the other
+ideas, three of them taken from recent research papers, beat B. That itself is a finding: **almost all the useful signal is in the trial
 text, and frozen medical embeddings already capture it.**
 
 ## 4. Things worth saying in the report
-1. **Why we beat HINT (0.611 on Kaggle vs our 0.587):** HINT is a complex graph model with
+1. **Why we beat HINT (0.611 on Kaggle vs our 0.582):** HINT is a complex graph model with
    many pretrained parts (molecules, diseases, ADMET), trained on its own pre-2014 data and not adapted to
    ours; ours is simple, uses frozen medical
    embeddings, and was checked on a "predict the future" split. Simple + robust beat complex here.
@@ -72,15 +72,7 @@ text, and frozen medical embeddings already capture it.**
    benchmark's own test results (a 2026 paper publishes the post-2014 success rates of this exact
    benchmark; tuning to those would be peeking at the Kaggle answers, so we didn't).
 
-## 5. To-do
-- [ ] **Select 2 final Kaggle submissions** (currently 0/2 selected). Suggest: B (0.5867) + one backup.
-- [ ] Report figures: success rate by start year and phase; the table above; stopping-reason errors.
-- [ ] Write Part 2 sections: model description, comparison vs midterm and HINT, limitations.
-- [ ] Clean up `final/` code folder; refit on train+val is already done for B's test predictions.
-
 ## Where the files are
-- ADMET / chemistry: `Project/part2_admet/` (`RESULTS.md`)
-- Multi-task + fingerprints on B: `Project/part2_multitask/RESULTS.md`
-- Fine-tuning notebook and results: `Project/part2_finetune/` (`RESULTS.md`)
-- Paper ideas + learned weights: `Project/part2_multitask/final/part2_paper_ideas.py`, `part2_stack.py`,
-  results in `final/results/paper_ideas_*.csv`
+- ADMET / chemistry: `admet/` (`RESULTS.md`)
+- Multi-task, fingerprints on B, paper ideas and learned weights: `multitask/` (`RESULTS.md`)
+- Fine-tuning script, saved predictions and results: `finetune/` (`RESULTS.md`), notebook `../5_part2_finetune_colab.ipynb`
