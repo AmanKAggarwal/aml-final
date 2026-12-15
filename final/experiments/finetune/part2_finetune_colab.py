@@ -5,7 +5,7 @@ SMOKE = False                      # True = tiny CPU test (local check only)
 MODEL_NAME = "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext"
 DATA_DIR = "/content"
 RUNS = ["forward", "official", "test"]   # order matters: most informative first
-SEEDS = [0]                        # add 1, 2 later if time allows
+SEEDS = [0, 1, 2]                  # the submitted model averages these three
 MAX_LEN, HEADER_LEN, INCL_LEN = 512, 64, 224
 EPOCHS, BATCH, LR, WD, WARMUP = 3, 16, 2e-5, 0.01, 0.1
 EVALS_PER_EPOCH = 2

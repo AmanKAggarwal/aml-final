@@ -1,0 +1,18 @@
+# For a CUDA 12.x GPU, first run:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu126
+numpy
+pandas
+scipy
+scikit-learn
+threadpoolctl
+matplotlib
+torch
+jupyterlab
+ipykernel
+tqdm
+
+# Optional, only for specific experiments:
+# sentence-transformers   rebuild the embeddings (part2_embed.py)
+# rdkit                   drug chemistry (experiments/admet)
+# catboost                tree comparison (part2_extensions.py --experiment trees)
+# Notebooks 1 and 5 run in Colab. Notebook 1 installs its own packages.

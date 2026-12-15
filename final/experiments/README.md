@@ -25,7 +25,8 @@ PYTHONPATH=. python experiments/multitask/part2_paper_ideas.py
 PYTHONPATH=. python experiments/multitask/part2_stack.py
 ```
 
-The Colab fine-tuning notebook reads the three outcome CSVs from `/content`. From the
+The Colab fine-tuning notebook reads the three outcome CSVs from `MyDrive/aml_final_data`
+in Google Drive. Its script version, `finetune/part2_finetune_colab.py`, reads them from `/content`. From the
 repository root, run `python final/experiments/finetune/eval_finetune.py --output-dir /tmp/aml-finetune`
 to rebuild the submitted predictions from the saved runs. To rescore the validation
 sweep, pass `--validation-preds final/results/multitask_preds.csv` after rerunning
