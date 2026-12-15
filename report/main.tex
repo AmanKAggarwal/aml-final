@@ -557,7 +557,7 @@ The Midterm model reads each trial as a bag of words, with one model for all pha
 
 Two models read these scores, both trained to minimize log loss. A logistic regression weighs each term, plus the phase and phase-detail category, toward success or failure. Its L2 penalty ($C=2$) keeps any term from getting an extreme weight; a weaker penalty ($C=4$) ranked later trials worse. The regression cannot learn that a term matters only alongside another, but gradient-boosted trees can, so we give them the TF-IDF scores compressed to 100 features by truncated singular value decomposition (SVD), plus phase indicators and six simple counts such as criteria length and placebo use. Each tree model uses 300 trees with small steps (learning rate 0.05) and at least 40 trials per leaf to limit overfitting, and we average five seeds to smooth out run-to-run variation. The regression is stronger on its own, so we blend their logits with weights of 70\% regression and 30\% trees~\cite{sklearn}.
 
-\paragraph{Midterm limitations.} Both components rely on a vocabulary learned from training trials. An unfamiliar drug name can disappear from the representation, and the word scores do not directly connect synonyms such as \emph{heart attack} and \emph{myocardial infarction}. This gap motivated our use of pretrained biomedical representations. The two models' residuals were highly correlated on official validation ($r=0.97$), partly because both use the same observed outcomes.
+The Midterm's two components rely on a vocabulary learned from training trials. An unfamiliar drug name can disappear from the representation, and the word scores do not directly connect synonyms such as \emph{heart attack} and \emph{myocardial infarction}. This gap motivated our use of pretrained biomedical representations. The two models' residuals were highly correlated on official validation ($r=0.97$), partly because both use the same observed outcomes.
 
 \subsection{Giving the trees a summary of the embeddings (Model A)}
 We needed a view in which related wording looks related. Following HINT's use of pretrained knowledge, we used NeuML's frozen PubMedBERT sentence encoder~\cite{neuml}. It turns text into 768 numbers, and texts with similar meaning, such as \emph{high blood pressure} and \emph{hypertension}, get similar numbers even when they share no words. We encode four fields: inclusion criteria, exclusion criteria, disease names, and drug names, averaging the item embeddings within each criteria section (Figure~\ref{fig:arch-frozen}).
@@ -676,18 +676,19 @@ Log loss reflects both ranking and calibration. To assess ranking independently 
 \centering\small
 \caption{Other ideas we tested on top of the Midterm or Model B, why we tried each, and what we found.}
 \label{tab:ablations}
-\begin{tabularx}{\textwidth}{@{}p{0.24\textwidth}p{0.25\textwidth}Y@{}}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}Y@{}}
 \toprule
 Idea & Why we tried it & What happened \\
 \midrule
-Disease-code hierarchy and drug targets and pathways as extra words & Group related diseases and drugs, as HINT does & Worse on both splits. The text already holds the exact codes and drug names, so the extra columns mostly added noise. \\ \addlinespace[3pt]
-Past success rates for each disease and drug & HINT's disease-risk module uses this signal & No gain. The text already carries it, and the rates added noise. \\ \addlinespace[3pt]
-Start year, trend correction, or extra weight on recent trials & Success rates rise over time & Extending the trend made loss much worse (0.551 to 0.581 on average over three backtests). The Midterm already follows the trend through newer wording, so an explicit trend counted it twice. \\ \addlinespace[3pt]
-Drug chemistry from molecules: properties, toxicity rules, fingerprints & HINT's main extra input & Rules did nothing. Fingerprints helped the Midterm slightly but not Model B, which already uses drug-name embeddings. \\ \addlinespace[3pt]
-Predicting stopping reasons as a second task & Teach the network why trials fail & No clear gain. Only about 1,500 trials have a recorded reason. \\ \addlinespace[3pt]
-Topic groups, field-to-field similarity, noise training & Ideas from SPOT, MEXA-CTP, and LIFTED & Loss was unchanged or slightly worse. \\ \addlinespace[3pt]
-Richer MLPs with one encoder per field and per-phase outputs & Closer to HINT's per-part design & Better alone on official validation, but no better inside the blend on later trials. \\ \addlinespace[3pt]
-Other models on the embeddings: normalized linear, kernel, CatBoost & Alternatives to the MLP & Replacing the MLP with a normalized linear model lowered forward loss from 0.5109 to 0.5086 with little change on official validation (0.5543 to 0.5546). We did not submit it. CatBoost hurt both splits. \\ \addlinespace[3pt]
+Disease-code hierarchy and drug targets and pathways as extra words & Group related diseases and drugs, as HINT does & Worse on both splits. The text already holds the exact codes and drug names, so the extra columns mostly added noise. \\ \addlinespace[6pt]
+Past success rates for each disease and drug & HINT's disease-risk module uses this signal & No gain. The text already carries it, and the rates added noise. \\ \addlinespace[6pt]
+Start year, trend correction, or extra weight on recent trials & Success rates rise over time & Extending the trend made loss much worse (0.551 to 0.581 on average over three backtests). The Midterm already follows the trend through newer wording, so an explicit trend counted it twice. \\ \addlinespace[6pt]
+Drug chemistry from molecules: properties, toxicity rules, fingerprints & HINT's main extra input & Rules did nothing. Fingerprints helped the Midterm slightly but not Model B, which already uses drug-name embeddings. \\ \addlinespace[6pt]
+Predicting stopping reasons as a second task & Teach the network why trials fail & No clear gain. Only about 1,500 trials have a recorded reason. \\ \addlinespace[6pt]
+Topic groups, field-to-field similarity, noise training & Ideas from SPOT, MEXA-CTP, and LIFTED & Loss was unchanged or slightly worse. \\ \addlinespace[6pt]
+Richer MLPs with one encoder per field and per-phase outputs & Closer to HINT's per-part design & Better alone on official validation, but no better inside the blend on later trials. \\ \addlinespace[6pt]
+Other models on the embeddings: normalized linear, kernel, CatBoost & Alternatives to the MLP & Replacing the MLP with a normalized linear model lowered forward loss from 0.5109 to 0.5086 with little change on official validation (0.5543 to 0.5546). We did not submit it. CatBoost hurt both splits. \\ \addlinespace[6pt]
 Learned blend weights & Replace hand-set shares & Weights learned on one period did not transfer reliably to another. \\
 \bottomrule
 \end{tabularx}
